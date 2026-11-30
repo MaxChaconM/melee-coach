@@ -1,8 +1,8 @@
 {
-  "version": "0.16.3",
+  "version": "0.16.4",
   "notes": [
-    "Logo: the Cs sit in the exact middle of the C-stick cap, printed in a darker yellow like a real C-stick"
+    "Logo: the inner ring on the C-stick cap is centered with the Cs"
   ],
-  "file": "updates/app-0.16.3.mcupd",
+  "file": "updates/app-0.16.4.mcupd",
   "installer": false
 }

@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -68,7 +68,7 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Logo: the Cs sit in the exact middle of the C-stick cap, printed in a darker yellow like a real C-stick"
+    "Logo: the inner ring on the C-stick cap is centered with the Cs"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }
