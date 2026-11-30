@@ -62,13 +62,13 @@ Section "Install"
   File /r "${SRC}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall ${APP}.exe"
 
-  CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
-  CreateShortCut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
+  CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\resources\app\build\icon.ico" 0
+  CreateShortCut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\resources\app\build\icon.ico" 0
 
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "${APP} ${VERSION}"
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "Max Chacon"
-  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\${EXE},0"
+  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\resources\app\build\icon.ico"
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall ${APP}.exe"'
   WriteRegStr HKCU "${UNKEY}" "QuietUninstallString" '"$INSTDIR\Uninstall ${APP}.exe" /S'

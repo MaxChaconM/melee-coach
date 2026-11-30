@@ -100,7 +100,7 @@ const audio = { play: (name) => send("cue", name), say: (text) => send("say", te
 function createWindow(show = true) {
   win = new BrowserWindow({
     width: +(process.env.MC_W || 1440), height: +(process.env.MC_H || 920), minWidth: 720, minHeight: 560, show: false, backgroundColor: "#141518",
-    title: "Melee Coach", icon: path.join(__dirname, "build", "icon.png"),
+    title: "Melee Coach", icon: path.join(__dirname, "build", process.platform === "win32" && fs.existsSync(path.join(__dirname, "build", "icon.ico")) ? "icon.ico" : "icon.png"),
     titleBarStyle: "hidden", titleBarOverlay: { color: "#101113", symbolColor: "#a3a5ad", height: 40 },
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false,
       backgroundThrottling: false },
@@ -129,8 +129,10 @@ function setScale(v) {
 function showWindow() { if (!win) createWindow(); win.show(); if (win.isMinimized()) win.restore(); win.focus(); }
 
 function createTray() {
-  const trayFile = path.join(__dirname, "build", "tray.png"); // tray@2x.png is picked up automatically on high-DPI screens
-  const icon = fs.existsSync(trayFile) ? nativeImage.createFromPath(trayFile) : nativeImage.createFromPath(path.join(__dirname, "build", "icon.png")).resize({ width: 16, height: 16 });
+  // Windows: the multi-size .ico lets the tray pick the sharpest size for the screen's scaling
+  const ico = path.join(__dirname, "build", "icon.ico"), trayFile = path.join(__dirname, "build", "tray.png");
+  const icon = process.platform === "win32" && fs.existsSync(ico) ? nativeImage.createFromPath(ico)
+    : fs.existsSync(trayFile) ? nativeImage.createFromPath(trayFile) : nativeImage.createFromPath(path.join(__dirname, "build", "icon.png")).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   tray.setToolTip("Melee Coach");
   const menu = () => Menu.buildFromTemplate([
@@ -275,6 +277,26 @@ async function upgradeOldGames() {
   send("import", { done: true, added: 0, label: "Older games updated" }); send("games", {});
 }
 
+// ---------------------------------------------------------------- shortcut icons
+// Shortcuts show the icon built into Melee Coach.exe, which only changes with a reinstall. Point the
+// Desktop, Start menu and pinned taskbar shortcuts at the app's own icon file so a new logo shows up
+// after a normal update, and tell Windows to refresh its icon cache.
+function refreshShortcutIcons() {
+  if (process.platform !== "win32") return;
+  const ico = path.join(__dirname, "build", "icon.ico"); if (!fs.existsSync(ico)) return;
+  const stamp = String(fs.statSync(ico).size) + ":" + readVersion(); if (cfg.shortcutIconStamp === stamp) return;
+  const roam = app.getPath("appData");
+  const links = [path.join(app.getPath("desktop"), "Melee Coach.lnk"), path.join(roam, "Microsoft", "Windows", "Start Menu", "Programs", "Melee Coach.lnk"),
+    path.join(roam, "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar", "Melee Coach.lnk")];
+  let changed = 0;
+  for (const l of links) { try { if (!fs.existsSync(l)) continue; const cur = shell.readShortcutLink(l); if (cur.icon === ico) continue;
+    if (shell.writeShortcutLink(l, "update", { icon: ico, iconIndex: 0 })) changed++; } catch (e) { console.log("[shortcut]", l, e.message); } }
+  // Apps list (Settings → Apps) icon
+  try { require("child_process").execFile("reg", ["add", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{b9fc2113-cd6d-5d8b-913e-a773f877b03a}", "/v", "DisplayIcon", "/d", ico, "/f"], { windowsHide: true }, () => {}); } catch {}
+  if (changed) try { require("child_process").execFile("ie4uinit.exe", ["-show"], { windowsHide: true }, () => {}); } catch {}
+  cfg.shortcutIconStamp = stamp; saveConfig(); console.log(`[shortcut] updated ${changed} shortcut icon(s)`);
+}
+
 // ---------------------------------------------------------------- GitHub updates
 async function checkGithubUpdate(manual) {
   if (!cfg.updateRepo) return { state: "off" };
@@ -377,6 +399,7 @@ app.whenReady().then(() => {
   setTimeout(() => runImport(cfg.importFolders, cfg.importSinceDays).then(upgradeOldGames), 1500);
   setTimeout(() => clips.prune(cfg.clipsKeepDays), 10000);
   releaseClipsLater(); // background clip prep starts once the app has been idle for a while
+  setTimeout(refreshShortcutIcons, 5000);
   setTimeout(() => checkGithubUpdate(false), 30000); setInterval(() => checkGithubUpdate(false), 6 * 3600e3);
   setTimeout(cleanOldInstallers, 20000); // give the setup .exe time to exit after launching us
 });

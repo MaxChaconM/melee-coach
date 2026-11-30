@@ -1,8 +1,9 @@
 {
-  "version": "0.16.4",
+  "version": "0.16.5",
   "notes": [
-    "Logo: the inner ring on the C-stick cap is centered with the Cs"
+    "The new logo now shows on your Desktop, Start menu and pinned taskbar shortcuts, and in Settings → Apps",
+    "Sharper tray icon: Windows picks the right size for your screen"
   ],
-  "file": "updates/app-0.16.4.mcupd",
+  "file": "updates/app-0.16.5.mcupd",
   "installer": false
 }
