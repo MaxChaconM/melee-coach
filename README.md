@@ -20,3 +20,9 @@ npx electron .
 3. Commit and push to `main`.
 
 Installed apps read `updates/latest.json` from `main` every 6 hours (and from Settings → Updates → Check now) and install the update themselves.
+
+## Installer
+`node build/make-installer.js` builds `dist/Melee Coach Setup <version>.exe` (needs `vendor/ffmpeg.exe`).
+It doesn't need Wine: electron-builder makes `dist/win-unpacked`, resedit sets the icon and version info,
+and NSIS packs `build/installer.nsi`. The installer upgrades an existing install in place and never touches
+your games, clips or settings in `%APPDATA%\Melee Coach`.
