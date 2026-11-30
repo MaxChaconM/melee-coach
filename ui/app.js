@@ -224,10 +224,21 @@ function homeHero() {
 async function loadHeroArt() {
   const box = $("#heroArt"); if (!box) return; const ch = box.dataset.char; const idx = (cfg.artCostume || {})[ch] || 0;
   const r = await api.charArt(ch, idx); if (!box.isConnected) return;
-  if (!r.found) { box.title = r.pack ? `No ${ch} portrait in your ${r.pack} pack` : "Install a texture pack (Melee HD, Animelee…) to see your character here"; return; }
+  const pick = async () => { const c = await api.pickArt(ch); if (c) { cfg = c; loadHeroArt(); } };
+  if (!r.found) {
+    // no texture pack (or no portrait for this character in it): offer to use any image instead
+    box.innerHTML = `<div class="hero-ph">${esc(ch.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div>
+      <div class="hero-none"><b>${r.reason === "no-char" ? `No ${esc(ch)} portrait in ${esc(r.pack)}` : "No texture pack found"}</b>
+        <span>${r.reason === "no-char" ? "Pick any image to show here." : "Install a pack like Melee HD or Animelee in Slippi, or pick any image to show here."}</span>
+        <button class="btn" data-artpick>Choose image…</button></div>`;
+    $("[data-artpick]", box).onclick = pick; return;
+  }
   box.innerHTML = `<img src="${r.data}" alt="${esc(ch)}"><span class="hero-pack">${esc(r.pack || "")}</span>
-    ${r.count > 1 ? `<div class="hero-cost"><button class="btn icon" data-cost="-1" aria-label="Previous costume">‹</button><span>${r.index + 1}/${r.count}</span><button class="btn icon" data-cost="1" aria-label="Next costume">›</button></div>` : ""}`;
+    <div class="hero-cost">${r.count > 1 ? `<button class="btn icon" data-cost="-1" aria-label="Previous costume">‹</button><span>${r.index + 1}/${r.count}</span><button class="btn icon" data-cost="1" aria-label="Next costume">›</button>` : ""}
+      ${r.custom ? `<button class="btn icon" data-artclear aria-label="Go back to the texture pack" title="Go back to the texture pack">↺</button>` : `<button class="btn icon" data-artpick aria-label="Use my own image" title="Use my own image">🖼</button>`}</div>`;
   $$("[data-cost]", box).forEach((b) => b.onclick = async () => { const n = r.index + +b.dataset.cost; cfg = await api.setConfig({ artCostume: { ...(cfg.artCostume || {}), [ch]: n } }); loadHeroArt(); });
+  const pk = $("[data-artpick]", box); if (pk) pk.onclick = pick;
+  const cl = $("[data-artclear]", box); if (cl) cl.onclick = async () => { cfg = await api.clearArt(ch); loadHeroArt(); };
 }
 function renderHome() {
   if (!games.length) return `<div class="page">${liveStrip()}<div class="card empty">
@@ -1177,6 +1188,8 @@ function renderSettings() {
         <button class="btn" data-test="lcancel_miss">Test buzz</button><button class="btn" data-test="tech_miss">Test tech sound</button></div>
     </div></section>
     <section class="card"><h2>App</h2><div class="set" style="margin-top:14px">
+      <span class="k">Character art</span><div><span id="artStatus" class="sub">Checking…</span> <button class="linkbtn" data-act="artRescan">Check again</button>
+        <div class="h">Home shows your main from a texture pack installed in Slippi (Melee HD, Animelee…). Without one, choose your own image from the portrait on Home.</div></div>
       <label class="k" for="theme">Look</label><div><select id="theme" data-set="theme">
         <option value="melee" ${(cfg.theme || "melee") === "melee" ? "selected" : ""}>Melee: blue menus, HUD numbers</option>
         <option value="classic" ${cfg.theme === "classic" ? "selected" : ""}>Classic: plain dark</option></select></div>
@@ -1273,6 +1286,10 @@ function bind(el) {
   $$("[data-recapreview]", el).forEach((b) => b.onclick = () => { ui.opp = null; const s = sessions(games).find((x) => x.games.some((g) => Date.parse(g.startedAt) >= Date.parse(b.dataset.recapreview))); go("review", { session: s?.start, rGame: null, rEvent: null }); });
   $$("[data-obs]", el).forEach((i) => i.onchange = async () => { const k = i.dataset.obs; const v = i.type === "checkbox" ? i.checked : k === "port" ? +i.value : i.value;
     cfg = await api.setConfig({ obs: { ...(cfg.obs || {}), [k]: v } }); });
+  const artLine = async (rescan) => { const o = $("#artStatus", el); if (!o) return; const st = await api.artStatus(rescan); const n = Object.keys(st.custom || {}).length;
+    o.innerHTML = (st.pack ? `<span class="good">● ${esc(st.pack)}</span> found in Slippi's textures (${st.characters} characters)` : `<span class="bad">●</span> No texture pack found`) + (n ? ` · your own image for ${n} character${n > 1 ? "s" : ""}` : ""); };
+  if ($("#artStatus", el)) artLine(false);
+  $$("[data-act=artRescan]", el).forEach((b) => b.onclick = () => artLine(true));
   $$("[data-act=checkUpdate]", el).forEach((b) => b.onclick = async () => { const o = $("#updStatus"); o.textContent = "Checking…"; const r = await api.checkUpdate();
     o.textContent = r.state === "current" ? `Up to date (v${r.version})` : r.state === "applied" ? `v${r.version} installed.`  : r.state === "installer" ? `v${r.version} needs the full installer` : r.state === "error" ? `Couldn't check: ${r.error}` : "Off"; });
   $$("[data-act=checkUpdate]", el).forEach((b) => { const orig = b.onclick; b.onclick = async () => { await orig(); const o = $("#updStatus");

@@ -1,10 +1,11 @@
 {
-  "version": "0.14.1",
+  "version": "0.14.2",
   "notes": [
-    "Fixed: Import now looked like it did nothing when there were no new replays; it now always shows the result (e.g. Replays up to date · 2,104 checked)",
-    "The button shows Importing… while it works",
-    "An import can no longer get stuck and block every later import"
+    "Home checks whether you have a texture pack (Melee HD, Animelee…) before showing your main",
+    "No pack? Choose any image for your character right from the portrait on Home",
+    "You can also swap a pack portrait for your own image (🖼) and go back anytime (↺)",
+    "Settings → App shows which pack was found, with a Check again button"
   ],
-  "file": "updates/app-0.14.1.mcupd",
+  "file": "updates/app-0.14.2.mcupd",
   "installer": false
 }

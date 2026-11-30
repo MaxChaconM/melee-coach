@@ -281,7 +281,14 @@ async function checkGithubUpdate(manual) {
     return r;
   } catch (e) { console.log("[update]", e.message); return { state: "error", error: e.message }; }
 }
-ipcMain.handle("charArt", (_e, { char, index }) => { try { return require("./engine/art").charArt(char, index || 0); } catch (e) { return { found: false, error: e.message }; } });
+ipcMain.handle("charArt", (_e, { char, index }) => { try { return require("./engine/art").charArt(char, index || 0, [], (cfg.artCustom || {})[char]); } catch (e) { return { found: false, error: e.message }; } });
+ipcMain.handle("artStatus", (_e, rescan) => { const art = require("./engine/art"); if (rescan) art.rescan(); return { ...art.status(), custom: cfg.artCustom || {} }; });
+ipcMain.handle("pickArt", async (_e, char) => {
+  const r = await dialog.showOpenDialog(win, { title: `Choose an image for ${char}`, properties: ["openFile"], filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  cfg = { ...cfg, artCustom: { ...(cfg.artCustom || {}), [char]: r.filePaths[0] } }; saveConfig(); return cfg;
+});
+ipcMain.handle("clearArt", (_e, char) => { const a = { ...(cfg.artCustom || {}) }; delete a[char]; cfg = { ...cfg, artCustom: a }; saveConfig(); return cfg; });
 ipcMain.handle("checkUpdate", () => checkGithubUpdate(true));
 ipcMain.handle("openExternal", (_e, url) => { if (/^https:\/\/github\.com\//.test(url)) shell.openExternal(url); });
 

@@ -62,12 +62,23 @@ function scan(extra) {
   return cache;
 }
 
-function charArt(char, index = 0, extra) {
+const MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+function readImage(file) { const m = MIME[path.extname(file).toLowerCase()]; if (!m) return null; return `data:${m};base64,` + fs.readFileSync(file).toString("base64"); }
+
+// What the app found on this PC, for Settings.
+function status(extra) {
+  const s = scan(extra);
+  return { pack: s.pack, characters: Object.keys(s.chars).length, roots: roots(extra) };
+}
+
+function charArt(char, index = 0, extra, custom) {
+  if (custom) { try { const data = readImage(custom); if (data) return { found: true, custom: true, pack: "Your image", count: 1, index: 0, data }; } catch {} }
   const s = scan(extra); const list = s.chars[key(char)] || [];
-  if (!list.length) return { found: false, pack: s.pack };
+  if (!list.length) return { found: false, pack: s.pack, reason: s.pack ? "no-char" : "no-pack" };
   const i = ((index % list.length) + list.length) % list.length;
   try { return { found: true, pack: s.pack, count: list.length, index: i, data: "data:image/png;base64," + fs.readFileSync(list[i].file).toString("base64") }; }
   catch { return { found: false, pack: s.pack }; }
 }
 
-module.exports = { charArt, scan, key };
+function rescan() { cache = null; }
+module.exports = { charArt, scan, key, status, rescan };
