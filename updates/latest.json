@@ -1,11 +1,11 @@
 {
-  "version": "0.14.2",
+  "version": "0.15.0",
   "notes": [
-    "Home checks whether you have a texture pack (Melee HD, Animelee…) before showing your main",
-    "No pack? Choose any image for your character right from the portrait on Home",
-    "You can also swap a pack portrait for your own image (🖼) and go back anytime (↺)",
-    "Settings → App shows which pack was found, with a Check again button"
+    "Default Melee character art on Home, read from your own Melee ISO (the one Slippi uses); nothing from the game ships with the app",
+    "Settings → App → Character art: texture pack if installed, otherwise default art (or pick either one)",
+    "The portrait starts on the costume you play most; hover it to switch",
+    "Choose ISO… if Slippi's ISO isn't found automatically"
   ],
-  "file": "updates/app-0.14.2.mcupd",
+  "file": "updates/app-0.15.0.mcupd",
   "installer": false
 }

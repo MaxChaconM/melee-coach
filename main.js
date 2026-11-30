@@ -281,8 +281,31 @@ async function checkGithubUpdate(manual) {
     return r;
   } catch (e) { console.log("[update]", e.message); return { state: "error", error: e.message }; }
 }
-ipcMain.handle("charArt", (_e, { char, index }) => { try { return require("./engine/art").charArt(char, index || 0, [], (cfg.artCustom || {})[char]); } catch (e) { return { found: false, error: e.message }; } });
-ipcMain.handle("artStatus", (_e, rescan) => { const art = require("./engine/art"); if (rescan) art.rescan(); return { ...art.status(), custom: cfg.artCustom || {} }; });
+// Portrait for Home: your own image → texture pack → default Melee art read from your ISO (per cfg.artSource)
+const DEFAULT_ART = path.join(USER, "default-art");
+ipcMain.handle("charArt", (_e, { char, index }) => {
+  try {
+    const art = require("./engine/art"), van = require("./engine/vanilla");
+    const custom = (cfg.artCustom || {})[char]; if (custom) { const r = art.charArt(char, 0, [], custom); if (r.found) return r; }
+    const src = cfg.artSource || "auto"; let packR = null;
+    if (src !== "default") { packR = art.charArt(char, index || 0); if (packR.found || src === "pack") return packR; }
+    const v = van.ensure(DEFAULT_ART, cfg.isoPath, (m) => console.log(m)); const p = van.portrait(DEFAULT_ART, char, index || 0);
+    if (p) return { found: true, vanilla: true, pack: "Melee", ...p };
+    return { found: false, pack: packR?.pack || null, reason: packR?.reason || "no-pack", iso: v.iso, isoError: v.error };
+  } catch (e) { return { found: false, error: e.message }; }
+});
+ipcMain.handle("artStatus", (_e, rescan) => {
+  const art = require("./engine/art"), van = require("./engine/vanilla");
+  if (rescan) { art.rescan(); const st = van.status(DEFAULT_ART, cfg.isoPath); if (!st.ready) van.reset(DEFAULT_ART); }
+  const d = rescan ? van.ensure(DEFAULT_ART, cfg.isoPath, (m) => console.log(m)) : van.status(DEFAULT_ART, cfg.isoPath);
+  return { ...art.status(), custom: cfg.artCustom || {}, def: d, source: cfg.artSource || "auto" };
+});
+ipcMain.handle("pickIso", async () => {
+  const r = await dialog.showOpenDialog(win, { title: "Choose your Melee ISO", properties: ["openFile"], filters: [{ name: "Melee ISO", extensions: ["iso", "gcm"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const van = require("./engine/vanilla"); van.reset(DEFAULT_ART); cfg = { ...cfg, isoPath: r.filePaths[0] }; saveConfig();
+  return van.ensure(DEFAULT_ART, cfg.isoPath, (m) => console.log(m));
+});
 ipcMain.handle("pickArt", async (_e, char) => {
   const r = await dialog.showOpenDialog(win, { title: `Choose an image for ${char}`, properties: ["openFile"], filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] });
   if (r.canceled || !r.filePaths[0]) return null;
