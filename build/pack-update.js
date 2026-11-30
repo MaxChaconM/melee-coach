@@ -4,7 +4,7 @@ const root = path.join(__dirname, "..");
 const pkg = require(path.join(root, "package.json"));
 const files = {};
 const add = (rel) => { const p = path.join(root, rel); if (fs.statSync(p).isDirectory()) { for (const f of fs.readdirSync(p)) add(path.join(rel, f)); return; } files[rel.split(path.sep).join("/")] = fs.readFileSync(p).toString("base64"); };
-["main.js", "preload.js", "engine", "ui"].forEach(add);
+["main.js", "preload.js", "engine", "ui", "build/icon.png", "build/icon.ico", "build/tray.png", "build/tray@2x.png"].forEach(add);
 // the installed package.json only needs these fields
 files["package.json"] = Buffer.from(JSON.stringify({ name: pkg.name, productName: pkg.productName, version: pkg.version, notes: pkg.notes || [], main: "main.js", dependencies: pkg.dependencies }, null, 2)).toString("base64");
 fs.mkdirSync(path.join(root, "dist"), { recursive: true });

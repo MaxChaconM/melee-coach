@@ -462,7 +462,7 @@ body.theme-melee .shell {
 body.theme-melee .titlebar { background: linear-gradient(90deg, #05081c, #0b1450 60%, #05081c); border-bottom: 0;
   box-shadow: 0 2px 0 rgba(255,177,42,.55), 0 3px 12px rgba(255,140,20,.25); position: relative; z-index: 2; }
 body.theme-melee .titlebar b { font: italic 900 14px var(--hud); letter-spacing: 1px; text-transform: uppercase; }
-body.theme-melee .titlebar svg { stroke: var(--acc); }
+body.theme-melee .titlebar svg:not(.logo) { stroke: var(--acc); }
 body.theme-melee .statusbar { background: #05081c; border-top: 1px solid rgba(140,170,255,.18); }
 body.theme-melee .gswitch { background: rgba(255,255,255,.06); }
 body.theme-melee .gswitch button[aria-pressed="true"] { background: linear-gradient(180deg, #ffd25a, var(--acc2)); color: #2a1400; }
@@ -705,7 +705,7 @@ body.theme-rivals .shell {
 body.theme-rivals .titlebar { background: #06071a; border-bottom: 0; position: relative; z-index: 2; }
 body.theme-rivals .titlebar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: linear-gradient(90deg, var(--acc2), var(--acc) 60%, transparent); }
 body.theme-rivals .titlebar b { font: italic 900 14px var(--hud); letter-spacing: 1px; text-transform: uppercase; }
-body.theme-rivals .titlebar svg { stroke: var(--acc); }
+body.theme-rivals .titlebar svg:not(.logo) { stroke: var(--acc); }
 body.theme-rivals .statusbar { background: #06071a; border-top: 1px solid rgba(120,200,255,.15); }
 body.theme-rivals .gswitch { background: rgba(255,255,255,.06); }
 body.theme-rivals .gswitch button[aria-pressed="true"] { background: linear-gradient(90deg, var(--acc2), #b14dff); color: #fff; }

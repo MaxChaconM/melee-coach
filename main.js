@@ -129,7 +129,8 @@ function setScale(v) {
 function showWindow() { if (!win) createWindow(); win.show(); if (win.isMinimized()) win.restore(); win.focus(); }
 
 function createTray() {
-  const icon = nativeImage.createFromPath(path.join(__dirname, "build", "icon.png")).resize({ width: 16, height: 16 });
+  const trayFile = path.join(__dirname, "build", "tray.png"); // tray@2x.png is picked up automatically on high-DPI screens
+  const icon = fs.existsSync(trayFile) ? nativeImage.createFromPath(trayFile) : nativeImage.createFromPath(path.join(__dirname, "build", "icon.png")).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   tray.setToolTip("Melee Coach");
   const menu = () => Menu.buildFromTemplate([

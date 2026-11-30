@@ -1,11 +1,9 @@
 {
-  "version": "0.16.0",
+  "version": "0.16.1",
   "notes": [
-    "Aids in Settings: a ding on clean L-cancels and techs, plus timing cues that tell you when to press L and when to tech (training vs CPU, or always)",
-    "Miss buzzes are off by default now; turn them back on under Settings → Aids",
-    "Rivals 2 has its own look, a home page with your main (pick an image) on Steam's banner, and Review (OBS clips), Highlights and Progress pages",
-    "Fixed: the opponent dropdown no longer spills over the resize bar in narrow lists"
+    "New logo: the C-stick in its octagonal gate, with the Combo C on the cap",
+    "Shows in the title bar, window, taskbar and tray (the installer gets it next time it's rebuilt)"
   ],
-  "file": "updates/app-0.16.0.mcupd",
+  "file": "updates/app-0.16.1.mcupd",
   "installer": false
 }
