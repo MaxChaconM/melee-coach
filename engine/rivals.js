@@ -85,12 +85,21 @@ function diffStats(prev, cur, tag) {
   return out;
 }
 
+// A game someone left before the last stock: the game still calls it a win or loss, but it isn't one.
+// Keep everything, set result aside as rawResult, and leave it out of records. (Rivals 2 games are 3 stocks.)
+const STOCKS = 3;
+function markEarly(g) {
+  if (!g || !g.stats || g.endedEarly !== undefined && g.endedEarly !== null && !g.result) return;
+  const early = (g.result === "loss" && g.stats.deaths < STOCKS) || (g.result === "win" && g.stats.kos < STOCKS);
+  if (early) { g.rawResult = g.result; g.result = null; g.endedEarly = true; } else if (g.result) g.endedEarly = false;
+}
 class RivalsTracker {
   constructor({ userData, onChange, onNew, log = () => {} }) {
     this.onNew = onNew;
     this.dir = path.join(userData, "rivals"); fs.mkdirSync(this.dir, { recursive: true });
     this.dbFile = path.join(this.dir, "games.json"); this.snapFile = path.join(this.dir, "stats-snapshot.json");
     this.games = {}; try { this.games = JSON.parse(fs.readFileSync(this.dbFile, "utf8")); } catch {}
+    for (const g of Object.values(this.games)) markEarly(g); // games saved before quits were detected
     this.snap = null; try { this.snap = JSON.parse(fs.readFileSync(this.snapFile, "utf8")); } catch {}
     this.onChange = onChange; this.log = log;
     const la = process.env.LOCALAPPDATA || path.join(require("os").homedir(), "AppData", "Local");
@@ -146,6 +155,7 @@ class RivalsTracker {
     g.mode = (cur[tag].Matches?.[ch]?.ONLINE || 0) > (prev[tag]?.Matches?.[ch]?.ONLINE || 0) ? "online" : "local";
     g.stats = { kos: dlt.KOs || 0, deaths: dlt.Deaths || 0, falls: dlt.Falls || 0, dmgDealt: dlt.DamageDealt || 0, dmgTaken: dlt.DamageTaken || 0,
       parryTry: dlt.ParryAttempts || 0, parryOk: dlt.ParrySuccesses || 0, grabTry: dlt.GrabAttempts || 0, grabOk: dlt.GrabSuccesses || 0 };
+    markEarly(g);
     this.save(); this.onChange && this.onChange();
   }
   setClip(id, file) { if (this.games[id]) { this.games[id].clip = file; this.save(); this.onChange && this.onChange(); } }

@@ -49,7 +49,7 @@ function renderR2Home() {
   const recent = r2.games.slice(0, 8);
   const tile = (label, v, sub, tone) => `<div class="stat"><span>${label}</span><b style="color:${tone || "var(--text)"}">${v}</b><span class="sub">${sub}</span></div>`;
   return `<div class="page">${r2Hero(rows, t)}
-    <section class="card"><div class="card-head"><h2>All time</h2><span class="sub">every character, online and local</span></div>
+    <section class="card"><div class="card-head"><h2>All time</h2><span class="sub">from the game's own stats, which count leaving a game as a loss; game-by-game records here leave those out</span></div>
       <div class="mustats">
         ${tile("Record", `${t.w || 0}–${t.l || 0}`, `${fmt(pct(t.w, t.m), "%")} wins`, pct(t.w, t.m) >= 50 ? "var(--teal)" : "var(--red)")}
         ${tile("KOs per death", fmt(ratio(t.ko, t.de)), `${t.ko || 0} KOs · ${t.de || 0} deaths`)}
@@ -177,7 +177,8 @@ function renderR2Progress() {
 }
 
 function r2GameRow(g) {
-  const res = g.result === "win" ? `<span class="res w">W</span>` : g.result === "loss" ? `<span class="res l">L</span>` : `<span class="res">–</span>`;
+  const res = g.result === "win" ? `<span class="res w">W</span>` : g.result === "loss" ? `<span class="res l">L</span>`
+    : g.endedEarly ? `<span class="res" title="Someone left before the last stock, so it doesn't count as a win or loss">Left early</span>` : `<span class="res">–</span>`;
   const st = g.stats;
   return `<div class="r2game"><span class="t">${when(g.startedAt)}</span>${r2chip(g.me, 26)}<span class="vs">vs</span>${g.opp ? r2chip(g.opp, 26) : ""}
     <span style="min-width:0;flex:1"><b>${r2name(g.me)} vs ${g.opp ? r2name(g.opp) : "–"} ${res}</b>

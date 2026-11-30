@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.17.2",
+  "version": "0.17.3",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -68,8 +68,8 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Full matches are recorded in one continuous pass, so music and sound effects play straight through (no more cut and restart every minute)",
-    "Older full recordings show a Re-record without cuts button in Review; with automatic recording on, your last 5 are redone in the background"
+    "Rivals 2: games someone left before the last stock show as Left early and no longer count as wins or losses (their stats are kept)",
+    "Applies to games already tracked too"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }
