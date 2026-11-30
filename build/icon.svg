@@ -5,6 +5,6 @@
 <circle cx="100" cy="104" r="48" fill="#c99a00"/>
 <circle cx="100" cy="100" r="46" fill="#f5c400"/>
 <circle cx="100" cy="100" r="37" fill="none" stroke="#e0b000" stroke-width="3"/>
-<path d="M125.21 78.79 A30 30 0 1 0 125.21 121.21" fill="none" stroke="#0d1240" stroke-width="10" stroke-linecap="round"/>
-<path d="M115.31 88.69 A16 16 0 1 0 115.31 111.31" fill="none" stroke="#0d1240" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M121.21 78.79 A30 30 0 1 0 121.21 121.21" fill="none" stroke="#0d1240" stroke-width="10" stroke-linecap="round"/>
+<path d="M111.31 88.69 A16 16 0 1 0 111.31 111.31" fill="none" stroke="#0d1240" stroke-width="6.5" stroke-linecap="round"/>
 </svg>

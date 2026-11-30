@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.16.1",
+  "version": "0.16.2",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -68,8 +68,7 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "New logo: the C-stick in its octagonal gate, with the Combo C on the cap",
-    "Shows in the title bar, window, taskbar and tray (the installer gets it next time it's rebuilt)"
+    "Logo: both Cs now share the exact center of the C-stick cap"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

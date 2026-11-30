@@ -1,9 +1,8 @@
 {
-  "version": "0.16.1",
+  "version": "0.16.2",
   "notes": [
-    "New logo: the C-stick in its octagonal gate, with the Combo C on the cap",
-    "Shows in the title bar, window, taskbar and tray (the installer gets it next time it's rebuilt)"
+    "Logo: both Cs now share the exact center of the C-stick cap"
   ],
-  "file": "updates/app-0.16.1.mcupd",
+  "file": "updates/app-0.16.2.mcupd",
   "installer": false
 }
