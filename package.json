@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -68,9 +68,9 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "New Home: your main's portrait from your own texture pack (Melee HD, Animelee…), with your record, latest match and best highlights beside it",
-    "Hover the portrait to switch costumes",
-    "Your in-game name now shows on Home (older games are updated in the background)"
+    "Fixed: Import now looked like it did nothing when there were no new replays; it now always shows the result (e.g. Replays up to date · 2,104 checked)",
+    "The button shows Importing… while it works",
+    "An import can no longer get stuck and block every later import"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

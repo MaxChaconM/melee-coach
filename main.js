@@ -146,10 +146,16 @@ let importing = null;
 async function runImport(folders, sinceDays) {
   if (importing) return importing;
   importing = (async () => {
-    const files = folders.flatMap((f) => listReplays(f, sinceDays));
-    const added = await importFiles(files, store, getCfg, (done, total, n) => send("import", { done, total, added: n }));
-    send("import", { done: true, added }); if (added) send("games", {});
-    importing = null; return added;
+    let added = 0, checked = 0;
+    try {
+      const files = (folders || []).flatMap((f) => { try { return listReplays(f, sinceDays); } catch { return []; } }); checked = files.length;
+      send("import", { done: 0, total: Math.max(1, files.length), label: "Checking replays" });
+      added = await importFiles(files, store, getCfg, (done, total, n) => send("import", { done, total, added: n }));
+      send("import", { done: true, added, checked, label: !folders?.length ? "No replay folders set (Settings → Replays)" : !checked ? "No replays found in your folders" : null });
+      if (added) send("games", {});
+    } catch (e) { console.log("[import]", e); send("import", { done: true, added, error: e.message, label: "Import failed: " + e.message }); }
+    finally { importing = null; }
+    return added;
   })();
   return importing;
 }

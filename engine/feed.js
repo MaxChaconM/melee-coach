@@ -98,6 +98,7 @@ function importFiles(files, store, getCfg, onProgress, { force = false } = {}) {
     const w = new Worker(path.join(__dirname, "importWorker.js"), { workerData: { files: todo, cfg: getCfg() } });
     w.on("message", (m) => {
       if (m.done) { w.terminate(); return resolve(added); }
+      if (m.error) { done++; if (done % 5 === 0 || done === todo.length) onProgress && onProgress(done, todo.length, added); return; }
       done++;
       const g = m.game;
       if (g) {
@@ -107,7 +108,9 @@ function importFiles(files, store, getCfg, onProgress, { force = false } = {}) {
       }
       if (done % 5 === 0 || done === todo.length) onProgress && onProgress(done, todo.length, added);
     });
-    w.on("error", () => resolve(added));
+    // a worker that crashes or exits early must still finish the import, or every later import waits forever
+    let finished = false; const finish = () => { if (!finished) { finished = true; resolve(added); } };
+    w.on("error", finish); w.on("exit", finish);
   });
 }
 

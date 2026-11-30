@@ -1296,7 +1296,7 @@ function bind(el) {
   $$("[data-metric]", el).forEach((b) => b.onclick = () => { ui.metric = b.dataset.metric; render(); });
   $$("details", el).forEach((d) => d.ontoggle = () => { ui.open[d.dataset.k] = d.open; });
   $$("[data-replay]", el).forEach((b) => b.onclick = () => api.openReplay(b.dataset.replay));
-  $$("[data-act=import]", el).forEach((b) => b.onclick = () => api.import());
+  $$("[data-act=import]", el).forEach((b) => b.onclick = () => { b.dataset.label ||= b.textContent; b.disabled = true; b.textContent = "Importing…"; api.import().catch(() => {}).finally(() => { b.disabled = false; b.textContent = b.dataset.label; }); });
   $$("[data-act=recordSession]", el).forEach((b) => b.onclick = async () => {
     const sess = sessions(games).find((s) => s.start === ui.session); if (!sess) return;
     const todo = [];
@@ -1421,8 +1421,10 @@ api.on("import", (p) => {
   const box = $("#sbImport"), fill = $("#sbFill"), count = $("#sbCount"), text = $("#sbImportText");
   clearTimeout(sbFadeTimer);
   if (p.done === true) {
-    text.textContent = p.label || (p.added ? `Imported ${p.added} new game${p.added > 1 ? "s" : ""}` : "Replays up to date");
+    box.hidden = false; box.classList.remove("fade"); // show the result even when there was nothing to import
+    text.textContent = p.label || (p.added ? `Imported ${p.added} new game${p.added > 1 ? "s" : ""}` : `Replays up to date${p.checked ? ` · ${p.checked.toLocaleString()} checked` : ""}`);
     fill.style.width = "100%"; count.textContent = "";
+    $$("[data-act=import]").forEach((b) => { b.disabled = false; b.textContent = b.dataset.label || b.textContent; });
     sbFadeTimer = setTimeout(() => { box.classList.add("fade"); sbFadeTimer = setTimeout(() => { box.hidden = true; box.classList.remove("fade"); }, 400); }, 2500);
     return;
   }
