@@ -92,13 +92,15 @@ class ClipRenderer {
   // A full match is stored as <gameId>_full.mp4; single moments as <gameId>_<frame>.mp4.
   clipPath(gameId, frame) { return path.join(this.dir, `${gameId}_${frame}.mp4`); }
   has(gameId, frame) { return fs.existsSync(this.clipPath(gameId, frame)); }
+  // a full match recorded in one continuous pass (older ones were stitched from pieces, so the music restarts at each seam)
+  hasSeamless(gameId) { return this.has(gameId, "full") && !!this.meta(gameId, "full")?.seamless; }
 
   // ---------- queue ----------
   // job: { replay, gameId, frame, start?, end?, bg? }  (frame "full" = whole match)
   // Jobs you ask for go to the front; background jobs (bg) wait until you've taken a break.
   request(job) {
     const key = `${job.gameId}_${job.frame}`;
-    if (this.has(job.gameId, job.frame)) return Promise.resolve(this.clipPath(job.gameId, job.frame));
+    if (!job.force && this.has(job.gameId, job.frame)) return Promise.resolve(this.clipPath(job.gameId, job.frame));
     const existing = this.queue.find((j) => j.key === key);
     if (existing) {
       if (!job.bg && existing.bg) { existing.bg = false; this.queue.splice(this.queue.indexOf(existing), 1); this.queue.unshift(existing); this.pump(); }
@@ -152,38 +154,16 @@ class ClipRenderer {
       fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ gameId, frame, start, end, fps: FPS }));
       return out;
     }
-    const start = -123, end = jobEnd, total = end - start + 1;
-    const plan = this.planMatch(gameId, start, end);
-    this.writeLog([`--- plan ${gameId}: ${plan.map((p) => (p.file ? `cached ${p.a}..${p.b}` : `record ${p.a}..${p.b}`)).join(", ")}`]);
-    let doneFrames = 0;
-    for (const p of plan) {
-      if (!p.file) {
-        const name = `r${p.a}_${p.b}`, out = this.clipPath(gameId, name);
-        await this.renderRange({ c, replay, start: p.a, end: p.b, out, crf: 18, tag: `${key} part ${p.a}..${p.b}`,
-          progress: (pct, stage) => this.emit({ type: "progress", key, pct: Math.min(98, Math.floor((100 * (doneFrames + (pct / 100) * (p.b - p.a + 1))) / total)), stage: stage === "encoding" ? undefined : stage }) });
-        fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ gameId, frame: name, start: p.a, end: p.b, fps: FPS, part: true }));
-        p.file = out; p.fileStart = p.a;
-      }
-      doneFrames += p.b - p.a + 1;
-      this.emit({ type: "progress", key, pct: Math.min(98, Math.floor((100 * doneFrames) / total)) });
-    }
-    // stitch
-    this.emit({ type: "progress", key, pct: 99, stage: "encoding" });
-    const out = this.clipPath(gameId, "full"), tmp = out + ".part.mp4";
-    const args = ["-y"]; let fv = "";
-    plan.forEach((p, i) => {
-      args.push("-i", p.file);
-      const A = p.a - p.fileStart, B = p.b - p.fileStart + 1;
-      fv += `[${i}:v]trim=start_frame=${A}:end_frame=${B},setpts=PTS-STARTPTS[v${i}];[${i}:a]atrim=start=${(A / FPS).toFixed(4)}:end=${(B / FPS).toFixed(4)},asetpts=PTS-STARTPTS[a${i}];`;
-    });
-    fv += plan.map((_, i) => `[v${i}][a${i}]`).join("") + `concat=n=${plan.length}:v=1:a=1[v][a]`;
-    args.push("-filter_complex", fv, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
-      "-movflags", "+faststart", "-c:a", "aac", "-b:a", "160k", tmp);
-    await run(this.ffmpeg, args);
+    // Full match: one continuous Dolphin pass, so the music and sound effects play straight through.
+    // (Stitching pieces made Melee restart the stage music at every seam.)
+    const start = -123, end = jobEnd;
+    const out = this.clipPath(gameId, "full"), tmp = this.clipPath(gameId, "full-rec");
+    await this.renderRange({ c, replay, start, end, out: tmp, crf: 22, tag: `${key} (one pass)`,
+      progress: (pct, stage) => this.emit({ type: "progress", key, pct: Math.min(99, pct), stage }) });
     fs.renameSync(tmp, out);
-    fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ gameId, frame: "full", start, end, fps: FPS }));
-    // the recorded parts were only scaffolding; event clips stay
-    for (const p of plan) if (/_r-?\d+_-?\d+\.mp4$/.test(p.file)) { try { fs.unlinkSync(p.file); fs.unlinkSync(p.file.replace(/\.mp4$/, ".json")); } catch {} }
+    fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ gameId, frame: "full", start, end, fps: FPS, seamless: true }));
+    // leftovers from the old piece-by-piece recordings
+    for (const f of fs.readdirSync(this.dir)) if (f.startsWith(gameId + "_r") && /_r-?\d+_-?\d+\.(mp4|json)$/.test(f)) { try { fs.unlinkSync(path.join(this.dir, f)); } catch {} }
     return out;
   }
 

@@ -1,11 +1,9 @@
 {
-  "version": "0.17.1",
+  "version": "0.17.2",
   "notes": [
-    "Switching between Melee and Rivals 2 now plays a quick diagonal wipe in the new game's colors, and pages fade in as you move around",
-    "Review: video controls sit right under the video (above your inputs), and Play turns into Pause while it's playing",
-    "Home: Last session numbers all line up, with titles on one line",
-    "Settings → Aids: icon buttons, a note to play a sound and a folder to pick your own, with a description on hover"
+    "Full matches are recorded in one continuous pass, so music and sound effects play straight through (no more cut and restart every minute)",
+    "Older full recordings show a Re-record without cuts button in Review; with automatic recording on, your last 5 are redone in the background"
   ],
-  "file": "updates/app-0.17.1.mcupd",
+  "file": "updates/app-0.17.2.mcupd",
   "installer": false
 }

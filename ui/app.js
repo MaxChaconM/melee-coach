@@ -689,7 +689,9 @@ function mountPlayer(box, gid, info, clipEv) {
   const evs = clipEv ? allEvs.filter((e) => e.frame >= meta.start && e.frame <= meta.end) : allEvs;
   const fullKey = `${gid}_full`, fst = clipState[fullKey];
   const len = meta.end - meta.start + 1, at = (f) => `${Math.max(0, Math.min(100, (100 * (f - meta.start)) / len))}%`;
-  box.innerHTML = `${clipEv ? `<div class="clipbar"><span class="tag teal">CLIP</span><span class="sub">${ftime(meta.start)}–${ftime(meta.end)} of this match</span>
+  const stitched = !clipEv && info.meta && !info.meta.seamless;
+  box.innerHTML = `${stitched ? `<div class="clipbar"><span class="sub">${fst && fst.state !== "error" ? (fst.state === "rendering" ? `Re-recording in one pass… ${fst.pct ?? 0}%` : "Re-recording queued") : "Recorded in pieces, so the music restarts about every minute."}</span>
+      ${fst && fst.state !== "error" ? "" : `<button class="btn end" data-rerecord="1">Re-record without cuts (${dur(g?.durationFrames || 0)})</button>`}</div>` : ""}${clipEv ? `<div class="clipbar"><span class="tag teal">CLIP</span><span class="sub">${ftime(meta.start)}–${ftime(meta.end)} of this match</span>
       ${fst && fst.state !== "error" ? `<span class="sub end">${fst.state === "rendering" ? `Recording full match… ${fst.pct ?? 0}%` : "Full match recording queued"}</span>` : `<button class="btn end" data-record="1">Record full match (${dur(g?.durationFrames || 0)})</button>`}</div>` : ""}
     <div class="player" style="--player-h:${cfg.playerH || 60}vh"><video src="${info.url}" preload="auto" playsinline></video><div class="pnote" hidden></div></div>
     <div class="vresize" role="separator" aria-orientation="horizontal" aria-label="Video size" tabindex="0" title="Drag to make the video bigger or smaller (double-click to reset)"><span></span></div>
@@ -803,6 +805,8 @@ function mountPlayer(box, gid, info, clipEv) {
   const rb = $("[data-record]", box);
   if (rb) rb.onclick = async () => { clipState[fullKey] = { state: "queued" }; rb.outerHTML = `<span class="sub end">Full match recording queued</span>`;
     const r = await api.renderClip({ gameId: gid, frame: "full" }); if (!r.ok) clipState[fullKey] = { state: "error", error: r.error }; };
+  const rr = $("[data-rerecord]", box); if (rr) rr.onclick = async () => { clipState[fullKey] = { state: "queued" }; rr.disabled = true; rr.textContent = "Queued…";
+    const r = await api.renderClip({ gameId: gid, frame: "full", force: true }); if (!r.ok) clipState[fullKey] = { state: "error", error: r.error }; else { delete clipState[fullKey]; if (player) player.key = null; loadMatch(); } };
   player = { gid, key: clipEv ? `${gid}_${clipEv.frame}` : fullKey, select: (k) => { const e = allEvs.find((x) => evKey(x) === k); if (e) select(e); } };
 }
 function evDetailHtml(sel) {

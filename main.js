@@ -47,7 +47,7 @@ const clips = new ClipRenderer({ userData: USER, ffmpeg: (() => { const v = path
 clips.on((ev) => send("clip", ev));
 // Whole matches are recorded once (in real time) and every event in the match plays from that one video.
 // Recording waits until you take a break so Dolphin never pops up between games.
-function requestMatch(g, bg = false) { return clips.request({ replay: g.file, gameId: g.id, frame: "full", end: Math.max(0, (g.durationFrames || 0) - 1), bg }); }
+function requestMatch(g, bg = false, force = false) { return clips.request({ replay: g.file, gameId: g.id, frame: "full", end: Math.max(0, (g.durationFrames || 0) - 1), bg, force }); }
 // Clip window around an event: 2.5 s before it, 2 s after it ends (same as Review asks for).
 function clipRange(g, frame, end) { return { start: Math.max(-123, frame - 150), end: Math.min(Math.max(0, (g.durationFrames || 0) - 1), (end ?? frame) + 120) }; }
 function requestEventClip(g, frame, end, bg = false) { return clips.request({ replay: g.file, gameId: g.id, frame, ...clipRange(g, frame, end), bg }); }
@@ -66,8 +66,8 @@ function queuePrepClips() {
 function queueAutoClips(sinceMs) {
   if (!cfg.clipsAuto) return;
   for (const g of store.list().filter((x) => x.file).slice(0, 5)) { // full matches: last 5 games at most
-    if (Date.parse(g.startedAt) < sinceMs || clips.has(g.id, "full")) continue;
-    requestMatch(g, true).catch(() => {});
+    if (Date.parse(g.startedAt) < sinceMs || clips.hasSeamless(g.id)) continue;
+    requestMatch(g, true, clips.has(g.id, "full")).catch(() => {}); // re-record older stitched ones in one pass
   }
 }
 let inGame = false, idleTimer = null, recapTimer = null;
@@ -208,10 +208,10 @@ ipcMain.handle("clipInfo", (_e, { gameId, frame }) => {
   const queued = clips.queue.some((j) => j.key === `${gameId}_${frame}`);
   return { has, url: has ? require("url").pathToFileURL(file).href + "?v=" + Math.round(fs.statSync(file).mtimeMs) : null, meta: has ? clips.meta(gameId, frame) : null, queued };
 });
-ipcMain.handle("renderClip", async (_e, { gameId, frame, end: _end }) => {
+ipcMain.handle("renderClip", async (_e, { gameId, frame, end: _end, force }) => {
   const g = store.get(gameId);
   // you asked for it: it goes to the front of the queue and runs now (unless a game is live)
-  try { await (frame === "full" ? requestMatch(g || { id: gameId }) : requestEventClip(g || { id: gameId }, frame, _end)); return { ok: true }; }
+  try { await (frame === "full" ? requestMatch(g || { id: gameId }, false, !!force) : requestEventClip(g || { id: gameId }, frame, _end)); return { ok: true }; }
   catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle("inputs", (_e, { gameId, start, end }) => {
