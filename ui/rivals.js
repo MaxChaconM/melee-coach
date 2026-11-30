@@ -48,10 +48,7 @@ function renderR2Home() {
   const rows = r2CharRows(), t = r2Totals(rows);
   const recent = r2.games.slice(0, 8);
   const tile = (label, v, sub, tone) => `<div class="stat"><span>${label}</span><b style="color:${tone || "var(--text)"}">${v}</b><span class="sub">${sub}</span></div>`;
-  return `<div class="page">
-    <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap"><div><h1 style="margin:0;font-size:22px">Rivals of Aether II</h1>
-      <div class="sub">Tag ${esc(r2.tag || "–")} · from the game's own stats and your replays</div></div>
-      ${cfg.obs?.enabled ? `<button class="btn end" data-act="obsSave" title="Save OBS's replay buffer now and attach it to your latest game">Save clip now</button>` : `<button class="linkbtn end" data-go="settings">Set up OBS clips →</button>`}</div>
+  return `<div class="page">${r2Hero(rows, t)}
     <section class="card"><div class="card-head"><h2>All time</h2><span class="sub">every character, online and local</span></div>
       <div class="mustats">
         ${tile("Record", `${t.w || 0}–${t.l || 0}`, `${fmt(pct(t.w, t.m), "%")} wins`, pct(t.w, t.m) >= 50 ? "var(--teal)" : "var(--red)")}
@@ -74,6 +71,111 @@ function renderR2Home() {
       <p class="sub" style="margin:6px 0 0;line-height:1.55">Results, KOs, damage, parries and grabs come from the game's own stats, matched to each new game as it ends. Games from before Melee Coach was running show characters, stage and length only. Hitfalls, wavedashes, combos and live cues need the replay's frame data, which isn't decoded yet.</p></section>
   </div>`;
 }
+// ---------------------------------------------------------------- home hero
+function r2Hero(rows, t) {
+  const main = rows.find((r) => r.c.name !== "Random pick") || rows[0];
+  const latest = r2.games[0]; const best = r2Highlights().slice(0, 3);
+  const name = main?.c.name || "Your main";
+  return `<section class="hero r2hero" id="r2Hero">
+    <div class="hero-art" id="r2Art" data-key="r2:${esc(name)}"><div class="hero-ph">${esc(initials(name))}</div></div>
+    <div class="hero-main">
+      <div class="hero-top"><div><div class="eyebrow">Rivals of Aether II</div><h1>${esc(r2.tag || "Player")}</h1>
+        <div class="sub">${esc(name)} main · ${r2.games.length} games tracked · ${t.m || 0} matches in the game's stats</div></div>
+        <div class="hero-act">${cfg.obs?.enabled ? `<button class="btn" data-act="obsSave" title="Save OBS's replay buffer now and attach it to your latest game">Save clip now</button>` : `<button class="btn" data-go="settings">Set up OBS clips</button>`}</div></div>
+      <div class="hero-grid">
+        <div class="stat hero-rec"><label>Record as ${esc(name)}</label><b>${main ? `${main.w}–${main.l}` : "–"}</b><span>${main ? `${fmt(main.wr, "%")} wins · ${main.hrs.toFixed(1)} h played` : ""}</span></div>
+        ${latest ? `<div class="hero-card"><div class="eyebrow">Latest game</div>
+          <div class="hl-row">${r2chip(latest.opp, 34)}<div style="min-width:0"><b>vs ${latest.opp ? esc(latest.opp.name) : "–"}</b> ${latest.result === "win" ? `<span class="res w">W</span>` : latest.result === "loss" ? `<span class="res l">L</span>` : ""}
+            <div class="sub">${esc(latest.stage)} · ${secs(latest.durationSec)} · ${when(latest.startedAt)}</div></div></div>
+          ${latest.stats ? `<div class="gmini"><span>${latest.stats.kos} KO</span><span>${latest.stats.deaths} deaths</span><span>${Math.round(latest.stats.dmgDealt)}% dealt</span></div>` : ""}
+          ${latest.clip ? `<button class="btn" data-clipfile="${esc(latest.clip)}" data-title="vs ${esc(latest.opp?.name || "")}">▶ Watch clip</button>` : ""}</div>` : ""}
+        <div class="hero-card hero-hl"><div class="card-head"><div class="eyebrow">Highlights</div><button class="linkbtn end" data-go="highlights">All →</button></div>
+          ${best.length ? best.map((h) => `<div class="hl-row">${r2chip(h.g.opp, 26)}<span style="min-width:0;flex:1"><b>${esc(h.title)}</b><span class="sub" style="display:block">vs ${esc(h.g.opp?.name || "–")} · ${esc(h.detail)}</span></span></div>`).join("")
+            : `<div class="sub" style="margin-top:6px">Your best games show up here once Melee Coach has tracked a few.</div>`}</div>
+      </div></div></section>`;
+}
+async function loadR2Hero() {
+  const hero = $("#r2Hero"); if (!hero) return;
+  const banner = await api.r2Banner(); if (banner && hero.isConnected) { hero.style.setProperty("--banner", `url("${banner}")`); hero.classList.add("has-banner"); }
+  const box = $("#r2Art"); const k = box.dataset.key; const r = await api.customArt(k); if (!box.isConnected) return;
+  const pick = async () => { const c = await api.pickArt(k); if (c) { cfg = c; loadR2Hero(); } };
+  if (!r?.found) {
+    box.innerHTML = `<div class="hero-ph">${esc(initials(k.slice(3)))}</div><div class="hero-none"><b>Add your main</b><span>Rivals 2 keeps its art inside the game files, so pick any image of ${esc(k.slice(3))}.</span><button class="btn" data-artpick>Choose image…</button></div>`;
+    $("[data-artpick]", box).onclick = pick; return;
+  }
+  box.innerHTML = `<img src="${r.data}" alt="${esc(k.slice(3))}"><div class="hero-cost"><button class="btn icon" data-artpick aria-label="Change image" title="Change image">🖼</button><button class="btn icon" data-artclear aria-label="Remove image" title="Remove image">↺</button></div>`;
+  $("[data-artpick]", box).onclick = pick; $("[data-artclear]", box).onclick = async () => { cfg = await api.clearArt(k); loadR2Hero(); };
+}
+
+// ---------------------------------------------------------------- highlights (from per-game stats)
+function r2Highlights() {
+  const out = [];
+  for (const g of r2.games) { const s = g.stats; if (!s) continue;
+    if (g.result === "win" && s.deaths === 0) out.push({ g, score: 100 + s.kos, title: "Flawless win", detail: `${s.kos} KO without losing a stock` });
+    else if (g.result === "win" && s.deaths >= 2 && s.kos >= 3) out.push({ g, score: 70 + s.kos, title: "Comeback win", detail: `won after losing ${s.deaths} stocks` });
+    if (s.parryTry >= 3 && s.parryOk === s.parryTry) out.push({ g, score: 60 + s.parryOk, title: "Perfect parries", detail: `${s.parryOk} of ${s.parryTry}` });
+    if (s.dmgDealt >= 400) out.push({ g, score: 50 + s.dmgDealt / 20, title: `${Math.round(s.dmgDealt)}% dealt`, detail: `in ${secs(g.durationSec)}` });
+    if (g.result === "win" && g.durationSec && g.durationSec < 120) out.push({ g, score: 55, title: "Quick win", detail: `over in ${secs(g.durationSec)}` });
+  }
+  return out.sort((a, b) => b.score - a.score || Date.parse(b.g.startedAt) - Date.parse(a.g.startedAt));
+}
+function renderR2Highlights() {
+  if (!r2?.available) return renderR2Home();
+  const hl = r2Highlights();
+  return `<div class="page"><div><h1 style="margin:0;font-size:22px">Highlights</h1><div class="sub">Your best Rivals 2 games, picked from each game's stats (flawless and comeback wins, perfect parries, big damage)</div></div>
+    ${hl.length ? `<div class="hlgrid">${hl.slice(0, 60).map((h) => `<div class="card hlcard">${r2chip(h.g.opp, 34)}<div style="min-width:0;flex:1"><b>${esc(h.title)}</b>
+        <div class="sub">vs ${esc(h.g.opp?.name || "–")} · ${esc(h.detail)} · ${day(h.g.startedAt)}</div></div>
+        ${h.g.clip ? `<button class="btn" data-clipfile="${esc(h.g.clip)}" data-title="${esc(h.title)}">▶ Clip</button>` : ""}</div>`).join("")}</div>`
+      : `<div class="card empty">No highlights yet. They're picked from per-game stats, which start with games played while Melee Coach is open.</div>`}</div>`;
+}
+
+// ---------------------------------------------------------------- review (OBS clips)
+function renderR2Review() {
+  if (!r2?.available) return renderR2Home();
+  const withClip = r2.games.filter((g) => g.clip);
+  if (!ui.r2rev || !withClip.some((g) => g.id === ui.r2rev)) ui.r2rev = withClip[0]?.id;
+  const cur = withClip.find((g) => g.id === ui.r2rev);
+  const months = {}; for (const g of withClip) (months[new Date(g.startedAt).toLocaleDateString([], { month: "long", year: "numeric" })] ||= []).push(g);
+  return `<div class="games-layout rv-layout r2rev">
+    <aside class="glist"><div class="head"><b>Review</b><span class="sub" style="margin-left:auto">${withClip.length} clip${withClip.length === 1 ? "" : "s"}</span></div>
+      <div class="rows">${Object.entries(months).map(([m, l]) => `<div class="rsess"><span>${esc(m)}</span><span class="sub">${l.length}</span></div>
+        ${l.map((g) => `<button class="grow ${g.id === ui.r2rev ? "sel" : ""}" data-r2rev="${esc(g.id)}">${r2chip(g.opp, 34)}<span class="who"><div>vs ${esc(g.opp?.name || "–")}</div><div class="sub">${when(g.startedAt)} · ${esc(g.stage)}</div></span>
+          <span class="res ${g.result === "win" ? "w" : g.result === "loss" ? "l" : ""}">${g.result === "win" ? "W" : g.result === "loss" ? "L" : "–"}</span></button>`).join("")}`).join("")
+        || `<div class="sub" style="padding:10px">No clips yet.</div>`}</div></aside>
+    <div class="gdetail"><div class="page rvpage">
+      ${cur ? `<section class="card rvplayer"><div class="card-head">${r2chip(cur.opp, 30)}<div><b style="font-size:15px">${r2name(cur.me)} vs ${cur.opp ? r2name(cur.opp) : "–"}</b>
+          <div class="sub">${day(cur.startedAt)}, ${clock(cur.startedAt)} · ${esc(cur.stage)} · ${secs(cur.durationSec)}${cur.stats ? ` · ${cur.stats.kos} KO · ${cur.stats.deaths} deaths · ${Math.round(cur.stats.dmgDealt)}% dealt` : ""}</div></div></div>
+        <div class="clipbox" id="r2Clip" data-file="${esc(cur.clip)}" style="margin-top:14px"><div class="viewer-ph"><div class="sub">Loading clip…</div></div></div></section>`
+      : `<div class="card empty"><h2 style="color:var(--text);margin-bottom:6px">No clips yet</h2>Turn on OBS clips in Settings and Melee Coach saves OBS's replay buffer after every Rivals 2 game, so you can watch it here.
+          <div style="margin-top:14px"><button class="btn primary" data-go="settings">Set up OBS clips</button></div></div>`}
+    </div></div></div>`;
+}
+async function loadR2Clip() {
+  const box = $("#r2Clip"); if (!box) return; const url = await api.clipUrl(box.dataset.file); if (!box.isConnected) return;
+  box.innerHTML = url ? `<div class="player" style="--player-h:${cfg.playerH || 60}vh"><video src="${url}" controls autoplay playsinline></video></div>` : `<div class="viewer-ph"><div class="sub">That clip file isn't there anymore.</div></div>`;
+  const v = $("video", box); if (v) { v.volume = cfg.clipVolume ?? 1; v.muted = !!cfg.clipMuted; }
+}
+
+// ---------------------------------------------------------------- progress
+function renderR2Progress() {
+  if (!r2?.available) return renderR2Home();
+  const weeks = {}; const wk = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  for (const g of r2.games) { if (!g.result) continue; const w = (weeks[wk(g.startedAt)] ||= { w: 0, l: 0, ko: 0, de: 0, n: 0 }); g.result === "win" ? w.w++ : w.l++; if (g.stats) { w.ko += g.stats.kos; w.de += g.stats.deaths; w.n++; } }
+  const list = Object.entries(weeks).sort((a, b) => a[0].localeCompare(b[0])).slice(-12);
+  const bar = (v, max, tone) => `<div class="pbar"><i style="height:${max ? Math.max(4, (v / max) * 100) : 0}%;background:${tone}"></i></div>`;
+  const maxG = Math.max(1, ...list.map(([, w]) => w.w + w.l));
+  const byChar = {}; for (const g of r2.games) if (g.result && g.me) { const c = (byChar[g.me.name] ||= { c: g.me, w: 0, l: 0 }); g.result === "win" ? c.w++ : c.l++; }
+  return `<div class="page"><div><h1 style="margin:0;font-size:22px">Progress</h1><div class="sub">Rivals 2, week by week (games with a known result)</div></div>
+    ${list.length ? `<section class="card"><div class="card-head"><h2>Win rate by week</h2><span class="sub">bar height = games played, color = win rate</span></div>
+      <div class="pweeks">${list.map(([d, w]) => { const wr = pct(w.w, w.w + w.l); return `<div class="pweek" title="${w.w}–${w.l}">
+        ${bar(w.w + w.l, maxG, wr >= 50 ? "var(--teal)" : "var(--red)")}<b style="color:${wr >= 50 ? "var(--teal)" : "var(--red)"}">${wr}%</b><span class="sub">${new Date(d).toLocaleDateString([], { month: "short", day: "numeric" })}</span>
+        <span class="sub">${!w.n ? "" : w.de ? `${fmt(ratio(w.ko, w.de))} K/D` : `${w.ko} KO, no deaths`}</span></div>`; }).join("")}</div></section>
+    <section class="card"><div class="card-head"><h2>By character</h2><span class="sub">games tracked by Melee Coach</span></div>
+      <div class="wlist">${Object.values(byChar).sort((a, b) => b.w + b.l - (a.w + a.l)).map((c) => { const wr = pct(c.w, c.w + c.l);
+        return `<div class="r2game">${r2chip(c.c, 26)}<b style="flex:1">${r2name(c.c)}</b><span>${c.w}–${c.l}</span><span style="width:60px;text-align:right;color:${wr >= 50 ? "var(--teal)" : "var(--red)"}">${wr}%</span></div>`; }).join("")}</div></section>`
+      : `<div class="card empty">Progress starts once a few games have results (games played while Melee Coach is open).</div>`}</div>`;
+}
+
 function r2GameRow(g) {
   const res = g.result === "win" ? `<span class="res w">W</span>` : g.result === "loss" ? `<span class="res l">L</span>` : `<span class="res">–</span>`;
   const st = g.stats;
@@ -121,6 +223,8 @@ function renderR2Matchups() {
       </div></div></div>`;
 }
 function bindR2(el) {
+  loadR2Hero(); loadR2Clip();
+  $$("[data-r2rev]", el).forEach((b) => b.onclick = () => { ui.r2rev = b.dataset.r2rev; render(); });
   $$("[data-r2mu]", el).forEach((b) => b.onclick = () => { ui.r2mu = b.dataset.r2mu; render(); });
   $$("[data-r2hide]", el).forEach((b) => b.onclick = async () => { await api.r2Hide(b.dataset.r2hide); r2Refresh(); });
   $$("[data-r2note]", el).forEach((t) => { let tm = null; t.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { cfg = await api.setConfig({ r2Notes: { ...(cfg.r2Notes || {}), [t.dataset.r2note]: t.value } }); }, 600); }; });

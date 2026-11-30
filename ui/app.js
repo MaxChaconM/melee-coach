@@ -142,19 +142,23 @@ function applyGame() {
   applyRail();
   const rv = cfg.game === "rivals";
   $$(".gswitch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.game === (cfg.game || "melee"))));
-  $$('.rail [data-view="review"], .rail [data-view="progress"], .rail [data-view="highlights"]').forEach((b) => (b.hidden = rv));
+  $$('.rail [data-view="review"], .rail [data-view="progress"], .rail [data-view="highlights"]').forEach((b) => (b.hidden = false));
   $(".titlebar b").textContent = rv ? "Rivals Coach" : "Melee Coach";
   document.body.classList.toggle("is-rivals", rv);
-  document.body.classList.toggle("theme-melee", (cfg.theme || "melee") === "melee");
+  // each game has its own look; "Classic" turns both off
+  const styled = (cfg.theme || "melee") !== "classic";
+  document.body.classList.toggle("theme-melee", styled && !rv);
+  document.body.classList.toggle("theme-rivals", styled && rv);
   $("#sbConn").hidden = rv;
   if (rv && r2) $("#sbGames").textContent = `${r2.games.length} Rivals 2 game${r2.games.length === 1 ? "" : "s"}`;
-  if (rv && (view === "review" || view === "progress" || view === "highlights")) view = "home";
+
 }
 function render() {
   const el = $("#content");
   applyGame();
   if (cfg.game === "rivals" && view !== "settings") {
-    el.innerHTML = view === "games" ? renderR2Games() : view === "matchups" ? renderR2Matchups() : renderR2Home();
+    el.innerHTML = view === "games" ? renderR2Games() : view === "matchups" ? renderR2Matchups() : view === "review" ? renderR2Review()
+      : view === "highlights" ? renderR2Highlights() : view === "progress" ? renderR2Progress() : renderR2Home();
     bindR2(el); bind(el); return;
   }
   if (view === "home") el.innerHTML = renderHome();
@@ -1181,15 +1185,35 @@ function renderSettings() {
       <label class="k" for="cc">Connect code</label><div><input id="cc" type="text" data-set="connectCode" value="${esc(cfg.connectCode)}" placeholder="ABCD#123"><div class="h">How the coach finds you in online games.</div></div>
       <label class="k" for="mp">Your port in local games</label><div><select id="mp" data-set="myPort"><option value="">Automatic (only Falcon, else port 1)</option>${[1, 2, 3, 4].map((p) => `<option value="${p}" ${cfg.myPort === p ? "selected" : ""}>Port ${p}</option>`).join("")}</select></div>
     </div></section>
-    <section class="card"><h2>Sounds during matches</h2><div class="set" style="margin-top:14px">
-      <span class="k">Cues</span><div style="display:flex;flex-direction:column;gap:10px">
-        ${sw("callouts.lcancel", "Low buzz on a missed L-cancel", cfg.callouts?.lcancel)}
-        ${sw("callouts.missedTech", "Two-note sound on a missed tech", cfg.callouts?.missedTech)}
-        ${sw("lcancelSuccessTick", "Tiny tick on a successful L-cancel", cfg.lcancelSuccessTick)}
-        ${sw("voice", "Say “Coach connected” when the game is found", cfg.voice)}</div>
-      <label class="k" for="vol">Cue volume</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="vol" type="range" min="0" max="1" step="0.05" data-set="cueVolume" value="${cfg.cueVolume}">
-        <button class="btn" data-test="lcancel_miss">Test buzz</button><button class="btn" data-test="tech_miss">Test tech sound</button></div>
-    </div></section>
+    <section class="card"><h2>Aids</h2><div class="sub" style="margin:4px 0 12px">Sounds that help while you play. Pick the ones you want; training-only aids play just in games against a CPU.</div>
+      <div class="set">
+        <span class="k aid-group">Success</span><div class="sub">A bright ding when you get it right.</div>
+        <label class="k" for="aid-lcDing">Ding on a clean L-cancel</label><div><select id="aid-lcDing" data-aid="lcDing">
+          <option value="off" ${(cfg.aids?.lcDing || "off") === "off" ? "selected" : ""}>Off</option>
+          <option value="training" ${cfg.aids?.lcDing === "training" ? "selected" : ""}>Training only (vs CPU)</option>
+          <option value="always" ${cfg.aids?.lcDing === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="ding">Play</button></div>
+        <label class="k" for="aid-techDing">Ding on a tech</label><div><select id="aid-techDing" data-aid="techDing">
+          <option value="off" ${(cfg.aids?.techDing || "off") === "off" ? "selected" : ""}>Off</option>
+          <option value="training" ${cfg.aids?.techDing === "training" ? "selected" : ""}>Training only (vs CPU)</option>
+          <option value="always" ${cfg.aids?.techDing === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="ding_tech">Play</button></div>
+        <span class="k aid-group">Timing</span><div class="sub">A soft cue right before the window opens, so you learn the rhythm. It's predicted from your fall speed and the stage, so it's a guide, not frame-perfect.</div>
+        <label class="k" for="aid-lcTiming">When to press L (L-cancel)</label><div><select id="aid-lcTiming" data-aid="lcTiming">
+          <option value="off" ${(cfg.aids?.lcTiming || "off") === "off" ? "selected" : ""}>Off</option>
+          <option value="training" ${cfg.aids?.lcTiming === "training" ? "selected" : ""}>Training only (vs CPU)</option>
+          <option value="always" ${cfg.aids?.lcTiming === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="cue_lc">Play</button></div>
+        <label class="k" for="aid-techTiming">When to tech</label><div><select id="aid-techTiming" data-aid="techTiming">
+          <option value="off" ${(cfg.aids?.techTiming || "off") === "off" ? "selected" : ""}>Off</option>
+          <option value="training" ${cfg.aids?.techTiming === "training" ? "selected" : ""}>Training only (vs CPU)</option>
+          <option value="always" ${cfg.aids?.techTiming === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="cue_tech">Play</button></div>
+        <label class="k" for="aid-lead">Cue timing</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="aid-lead" type="range" min="0" max="150" step="10" data-aid="leadMs" value="${cfg.aids?.leadMs ?? 50}"><b>${cfg.aids?.leadMs ?? 50} ms earlier</b>
+          <div class="h" style="flex-basis:100%">If the cue sounds late (after you've already landed), raise this. Bluetooth headphones usually need 150.</div></div>
+        <span class="k aid-group">Mistakes</span><div class="sub">Optional, in case you prefer to hear misses.</div>
+        <span class="k">Missed L-cancel</span><div>${sw("callouts.lcancel", "Low buzz", cfg.callouts?.lcancel)} <button class="linkbtn" data-test="lcancel_miss">Play</button></div>
+        <span class="k">Missed tech</span><div>${sw("callouts.missedTech", "Two-note sound", cfg.callouts?.missedTech)} <button class="linkbtn" data-test="tech_miss">Play</button></div>
+        <span class="k aid-group">General</span><div></div>
+        <label class="k" for="vol">Volume</label><div><input id="vol" type="range" min="0" max="1" step="0.05" data-set="cueVolume" value="${cfg.cueVolume}"></div>
+        <span class="k">Voice</span><div>${sw("voice", "Say “Coach connected” when the game is found", cfg.voice)}</div>
+      </div></section>
     <section class="card"><h2>App</h2><div class="set" style="margin-top:14px">
       <label class="k" for="artsrc">Character art</label><div><select id="artsrc" data-set="artSource">
           <option value="auto" ${(cfg.artSource || "auto") === "auto" ? "selected" : ""}>Texture pack if installed, otherwise default Melee art</option>
@@ -1199,8 +1223,8 @@ function renderSettings() {
         <div style="display:flex;gap:10px;margin-top:6px"><button class="linkbtn" data-act="artRescan">Check again</button><button class="linkbtn" data-act="isoPick">Choose ISO…</button></div>
         <div class="h">Default art is read from your own Melee ISO (the one Slippi uses); nothing from the game ships with the app. You can also pick your own image from the portrait on Home.</div></div>
       <label class="k" for="theme">Look</label><div><select id="theme" data-set="theme">
-        <option value="melee" ${(cfg.theme || "melee") === "melee" ? "selected" : ""}>Melee: blue menus, HUD numbers</option>
-        <option value="classic" ${cfg.theme === "classic" ? "selected" : ""}>Classic: plain dark</option></select></div>
+        <option value="melee" ${(cfg.theme || "melee") !== "classic" ? "selected" : ""}>Game themes: Melee look for Melee, Rivals look for Rivals 2</option>
+        <option value="classic" ${cfg.theme === "classic" ? "selected" : ""}>Classic: plain dark for both</option></select></div>
       <label class="k" for="sc">Interface scale</label><div style="display:flex;gap:12px;align-items:center"><input id="sc" type="range" min="0.7" max="1.6" step="0.1" data-set="uiScale" value="${cfg.uiScale}">
         <b>${Math.round(cfg.uiScale * 100)}%</b><span class="h">Ctrl + / Ctrl − / Ctrl 0</span></div>
       <span class="k">Window</span><div style="display:flex;flex-direction:column;gap:10px">
@@ -1292,6 +1316,9 @@ function bind(el) {
   $$("[data-player]", el).forEach((b) => b.onclick = () => { ui.player = b.dataset.player; render(); });
   $$("[data-pnote]", el).forEach((t) => { let tm = null; t.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { cfg = await api.setConfig({ playerNotes: { ...(cfg.playerNotes || {}), [t.dataset.pnote]: t.value } }); }, 600); }; });
   $$("[data-recapreview]", el).forEach((b) => b.onclick = () => { ui.opp = null; const s = sessions(games).find((x) => x.games.some((g) => Date.parse(g.startedAt) >= Date.parse(b.dataset.recapreview))); go("review", { session: s?.start, rGame: null, rEvent: null }); });
+  $$("[data-aid]", el).forEach((i) => { const ev = i.type === "range" ? "oninput" : "onchange"; i[ev] = async () => { const k = i.dataset.aid; const v = i.type === "range" ? +i.value : i.value;
+    if (i.type === "range") { const b = i.parentElement.querySelector("b"); if (b) b.textContent = `${v} ms earlier`; }
+    cfg = await api.setConfig({ aids: { ...(cfg.aids || {}), [k]: v } }); }; });
   $$("[data-obs]", el).forEach((i) => i.onchange = async () => { const k = i.dataset.obs; const v = i.type === "checkbox" ? i.checked : k === "port" ? +i.value : i.value;
     cfg = await api.setConfig({ obs: { ...(cfg.obs || {}), [k]: v } }); });
   const artLine = async (rescan) => { const o = $("#artStatus", el); if (!o) return; const st = await api.artStatus(rescan); const n = Object.keys(st.custom || {}).length;
@@ -1335,10 +1362,10 @@ function bind(el) {
   });
   $$("[data-act=openClips]", el).forEach((b) => b.onclick = () => api.openClips());
   $$("[data-act=clipCheck]", el).forEach((b) => b.onclick = () => renderClipCheck());
-  if (view === "home") loadHeroArt();
+  if (view === "home" && cfg.game !== "rivals") loadHeroArt();
   $$("[data-hlgo]", el).forEach((b) => b.onclick = () => { const [gid, f] = b.dataset.hlgo.split("|"); const sess = sessions(games).find((x) => x.games.some((y) => y.id === gid));
     go("review", { session: sess?.start, rGame: gid, rEvent: `good|${f}` }); });
-  if (view === "review") { loadMatch(); markRecorded(); if (!ui._rScrolled) $(".rv-layout .grow.sel", el)?.scrollIntoView({ block: "center" }); ui._rScrolled = false; }
+  if (view === "review" && cfg.game !== "rivals") { loadMatch(); markRecorded(); if (!ui._rScrolled) $(".rv-layout .grow.sel", el)?.scrollIntoView({ block: "center" }); ui._rScrolled = false; }
   if (view === "settings") renderClipCheck();
   $$("[data-act=addfolder]", el).forEach((b) => b.onclick = async () => { const f = await api.pickFolder(); if (f) { cfg = await api.setConfig({ importFolders: [...cfg.importFolders, f] }); render(); api.import({ folders: [f], sinceDays: 0 }); } });
   $$("[data-rmfolder]", el).forEach((b) => b.onclick = async () => { const l = [...cfg.importFolders]; l.splice(+b.dataset.rmfolder, 1); cfg = await api.setConfig({ importFolders: l }); render(); });
@@ -1364,14 +1391,22 @@ let actx = null;
 function playCue(name) {
   try {
     actx ||= new AudioContext();
-    const segs = { lcancel_miss: [[170, 0.09]], lcancel_hit: [[1200, 0.025]], tech_miss: [[520, 0.07], [0, 0.025], [350, 0.11]] }[name];
-    if (!segs) return;
-    let t = actx.currentTime + 0.005; const vol = (cfg.cueVolume ?? 0.6) * 0.5;
-    for (const [f, d] of segs) {
-      if (f) { const o = actx.createOscillator(), g = actx.createGain(); o.type = "square"; o.frequency.value = f;
+    const t0 = actx.currentTime + 0.003, vol = (cfg.cueVolume ?? 0.6) * 0.5, out = actx.destination;
+    // bell-like tone: a few sine partials with a fast attack and exponential decay (original sound, not from the game)
+    const bell = (f, dur, gain = 1, partials = [[1, 1], [2.76, 0.35], [5.4, 0.12]], at = t0) => {
+      for (const [m, g] of partials) { const o = actx.createOscillator(), a = actx.createGain(); o.type = "sine"; o.frequency.value = f * m;
+        a.gain.setValueAtTime(0, at); a.gain.linearRampToValueAtTime(vol * gain * g, at + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, at + dur * (m > 1 ? 0.5 : 1));
+        o.connect(a).connect(out); o.start(at); o.stop(at + dur + 0.02); } };
+    const square = (segs) => { let t = t0; for (const [f, d] of segs) { if (f) { const o = actx.createOscillator(), g = actx.createGain(); o.type = "square"; o.frequency.value = f;
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.setValueAtTime(vol, t + d - 0.006); g.gain.linearRampToValueAtTime(0, t + d);
-        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d + 0.01); }
-      t += d;
+        o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.01); } t += d; } };
+    switch (name) {
+      case "ding": case "lcancel_hit": bell(1760, 0.32, 0.9); bell(2637, 0.22, 0.45, [[1, 1]], t0 + 0.045); break; // two-step chime
+      case "ding_tech": bell(1319, 0.34, 0.9); bell(1976, 0.24, 0.45, [[1, 1]], t0 + 0.045); break;
+      case "cue_lc": bell(2349, 0.07, 0.55, [[1, 1], [2, 0.2]]); break;   // short soft tick: "press now"
+      case "cue_tech": bell(1568, 0.08, 0.55, [[1, 1], [2, 0.2]]); break;
+      case "lcancel_miss": square([[170, 0.09]]); break;
+      case "tech_miss": square([[520, 0.07], [0, 0.025], [350, 0.11]]); break;
     }
   } catch {}
 }

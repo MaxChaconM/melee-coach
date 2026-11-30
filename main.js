@@ -15,6 +15,7 @@ const CFG_FILE = path.join(USER, "config.json");
 const DEFAULTS = {
   connectCode: "", myPort: null, host: "127.0.0.1", port: 51441,
   callouts: { lcancel: true, missedTech: true }, lcancelSuccessTick: false, voice: true, cueVolume: 0.6,
+  aids: { lcDing: "always", techDing: "always", lcTiming: "training", techTiming: "training", leadMs: 50 },
   uiScale: 1, closeToTray: true, startWithWindows: false,
   importFolders: [path.join(os.homedir(), "Downloads", "MeleeUnlocked-0.9.201-win64", "MeleeUnlocked-0.9.201", "Replays"),
                   path.join(os.homedir(), "Documents", "Slippi")],
@@ -23,6 +24,8 @@ const DEFAULTS = {
   targets: { lc: 80, tech: 20, opk: 5, dpo: 25, neutral: 55, gent: 80, knee: 70, ledge: 45, getup: 50 },
 };
 let cfg = loadConfig();
+// 0.16: dings replace the buzz by default (the miss sounds stay available under Settings → Aids)
+if (!cfg.aidsMigrated) { cfg.callouts = { ...cfg.callouts, lcancel: false, missedTech: false }; cfg.aidsMigrated = true; try { saveConfig(); } catch {} }
 function loadConfig() {
   let c = {};
   try { c = JSON.parse(fs.readFileSync(CFG_FILE, "utf8")); } catch {}
@@ -32,7 +35,7 @@ function loadConfig() {
       c.connectCode = old.connectCode; } catch {}
   }
   if (!c.updateRepo) delete c.updateRepo; // empty means "use the default repository"
-  return { ...DEFAULTS, ...c, callouts: { ...DEFAULTS.callouts, ...(c.callouts || {}) }, targets: { ...DEFAULTS.targets, ...(c.targets || {}) } };
+  return { ...DEFAULTS, ...c, callouts: { ...DEFAULTS.callouts, ...(c.callouts || {}) }, targets: { ...DEFAULTS.targets, ...(c.targets || {}) }, aids: { ...DEFAULTS.aids, ...(c.aids || {}) } };
 }
 function saveConfig() { fs.mkdirSync(USER, { recursive: true }); fs.writeFileSync(CFG_FILE, JSON.stringify(cfg, null, 2)); }
 const getCfg = () => cfg;
@@ -185,7 +188,7 @@ ipcMain.handle("game", (_e, id) => store.get(id));
 ipcMain.handle("config", () => cfg);
 ipcMain.handle("status", () => feed ? feed.state() : { connected: false, inGame: false });
 ipcMain.handle("setConfig", (_e, patch) => {
-  cfg = { ...cfg, ...patch, callouts: { ...cfg.callouts, ...(patch.callouts || {}) }, targets: { ...cfg.targets, ...(patch.targets || {}) } };
+  cfg = { ...cfg, ...patch, callouts: { ...cfg.callouts, ...(patch.callouts || {}) }, targets: { ...cfg.targets, ...(patch.targets || {}) }, aids: { ...cfg.aids, ...(patch.aids || {}) } };
   saveConfig();
   if ("uiScale" in patch) setScale(cfg.uiScale);
   if ("startWithWindows" in patch) app.setLoginItemSettings({ openAtLogin: !!cfg.startWithWindows, args: ["--hidden"] });
@@ -300,6 +303,19 @@ ipcMain.handle("artStatus", (_e, rescan) => {
   const d = rescan ? van.ensure(DEFAULT_ART, cfg.isoPath, (m) => console.log(m)) : van.status(DEFAULT_ART, cfg.isoPath);
   return { ...art.status(), custom: cfg.artCustom || {}, def: d, source: cfg.artSource || "auto" };
 });
+// Rivals 2: Steam keeps the game's library banner on disk; use it as the Rivals home backdrop (nothing is bundled)
+ipcMain.handle("r2Banner", () => {
+  const steam = [cfg.steamPath, "C:\\Program Files (x86)\\Steam", "C:\\Program Files\\Steam", path.join(process.env.LOCALAPPDATA || "", "Steam")].filter(Boolean);
+  for (const root of steam) for (const rel of [["appcache", "librarycache", "2217000", "library_hero.jpg"], ["appcache", "librarycache", "2217000_library_hero.jpg"], ["appcache", "librarycache", "2217000", "header.jpg"], ["appcache", "librarycache", "2217000_header.jpg"]]) {
+    const f = path.join(root, ...rel);
+    try { if (fs.existsSync(f)) return "data:image/jpeg;base64," + fs.readFileSync(f).toString("base64"); } catch {}
+    // newer Steam versions keep each image in a hashed subfolder
+    const dir = path.join(root, "appcache", "librarycache", "2217000");
+    try { for (const sub of fs.readdirSync(dir)) { const g = path.join(dir, sub, "library_hero.jpg"); if (fs.existsSync(g)) return "data:image/jpeg;base64," + fs.readFileSync(g).toString("base64"); } } catch {}
+  }
+  return null;
+});
+ipcMain.handle("customArt", (_e, k) => { const f = (cfg.artCustom || {})[k]; if (!f) return null; try { return require("./engine/art").charArt(k, 0, [], f); } catch { return null; } });
 ipcMain.handle("pickIso", async () => {
   const r = await dialog.showOpenDialog(win, { title: "Choose your Melee ISO", properties: ["openFile"], filters: [{ name: "Melee ISO", extensions: ["iso", "gcm"] }] });
   if (r.canceled || !r.filePaths[0]) return null;

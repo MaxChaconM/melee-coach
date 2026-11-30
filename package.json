@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -68,10 +68,10 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Default Melee character art on Home, read from your own Melee ISO (the one Slippi uses); nothing from the game ships with the app",
-    "Settings → App → Character art: texture pack if installed, otherwise default art (or pick either one)",
-    "The portrait starts on the costume you play most; hover it to switch",
-    "Choose ISO… if Slippi's ISO isn't found automatically"
+    "Aids in Settings: a ding on clean L-cancels and techs, plus timing cues that tell you when to press L and when to tech (training vs CPU, or always)",
+    "Miss buzzes are off by default now; turn them back on under Settings → Aids",
+    "Rivals 2 has its own look, a home page with your main (pick an image) on Steam's banner, and Review (OBS clips), Highlights and Progress pages",
+    "Fixed: the opponent dropdown no longer spills over the resize bar in narrow lists"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

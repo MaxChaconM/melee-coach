@@ -12,6 +12,26 @@ const GENERIC = {13:"nair",14:"fair",15:"bair",16:"uair",17:"dair",18:"neutral-B
 const moveName = (id, charId) => (charId === 0 ? MOVE[id] : GENERIC[id] || MOVE[id]) || null;
 
 const isHitstun = (s) => (s >= 75 && s <= 91) || s === 38;
+
+// ---- training aids: predict when you'll touch the ground, so a cue can sound just before the L-cancel / tech window
+// Surfaces of the legal stages: [height, left x, right x]. Main stage first. Approximate is fine for a timing cue.
+const SURFACES = {
+  2: [[0.6, -63.3, 63.3], [42.7, -14.2, 14.2], [22, -49, -21], [22, 21, 49]],          // Fountain of Dreams (side plats move; middle height)
+  3: [[0, -87.7, 87.7], [25, -55, -25], [25, 25, 55]],                                 // Pokémon Stadium
+  8: [[0, -56, 56], [23.4, -59.5, -28], [23.4, 28, 59.5], [42, -15.7, 15.7]],          // Yoshi's Story
+  28: [[0, -77.2, 77.2], [30.1, -61.4, -31.7], [30.1, 31.7, 63.1], [51.4, -19, 19]],    // Dream Land
+  31: [[0, -68.4, 68.4], [27.2, -57.6, -20], [27.2, 20, 57.6], [54.4, -18.8, 18.8]],   // Battlefield
+  32: [[0, -85.6, 85.6]],                                                                // Final Destination
+};
+// frames until the highest surface under x is reached, extrapolating the current fall (null if not falling onto one)
+function framesToLand(stageId, x, y, vy, ay) {
+  const surf = SURFACES[stageId] || [[0, -90, 90]];
+  const below = surf.filter(([h, a, b]) => x >= a && x <= b && h <= y + 0.01).sort((a, b) => b[0] - a[0])[0];
+  if (!below || vy >= 0) return null;
+  let yy = y, v = vy; const acc = Math.min(0, ay);
+  for (let i = 1; i <= 40; i++) { v = Math.max(v + acc, -4); yy += v; if (yy <= below[0]) return i; }
+  return null;
+}
 // "being punished": hitstun, grabbed/held, thrown, knocked down on the floor
 const isPunished = (s) => isHitstun(s) || (s >= 223 && s <= 232) || (s >= 239 && s <= 243) || (s >= 183 && s <= 198);
 const MISSED_TECH = new Set([183, 191]);
@@ -33,7 +53,7 @@ class GameCoach {
     this.oppHabits = { techs: 0, missedTechs: 0, tech: {}, getups: {}, ledge: {} };
     this.meta = {
       id: meta.id, file: meta.file || null, startedAt: meta.startedAt || new Date().toISOString(),
-      stage: STAGE[settings.stageId] || `Stage ${settings.stageId}`,
+      stage: STAGE[settings.stageId] || `Stage ${settings.stageId}`, stageId: settings.stageId,
       myChar: CHAR[me.characterId] || "?", oppChar: CHAR[opp.characterId] || "?",
       myCode: me.connectCode || null, oppCode: opp.connectCode || null,
       myName: me.displayName || me.nametag || null, myColor: me.characterColor ?? null,
@@ -88,6 +108,8 @@ class GameCoach {
       return true;
     });
 
+    this.timingCues(m, pm, s);
+
     // --- 1) L-cancel on landing ---
     if (m.lCancelStatus && m.lCancelStatus !== pm?.lCancelStatus) {
       const aerial = AERIAL[s] || (p >= 65 && p <= 69 ? AERIAL[p + 5] : "aerial");
@@ -98,10 +120,8 @@ class GameCoach {
       else if (d !== null && d >= LC_WINDOW && d <= 30) { rec.timing = "early"; rec.frames = Math.max(1, d - LC_WINDOW); }
       else this.pendingLate.push({ frame: f, rec });
       st.landings.push(rec);
-      if (this.cfg.callouts.lcancel) {
-        if (!rec.ok) this.audio.play("lcancel_miss");
-        else if (this.cfg.lcancelSuccessTick) this.audio.play("lcancel_hit");
-      }
+      if (!rec.ok) { if (this.cfg.callouts.lcancel) this.audio.play("lcancel_miss"); }
+      else if (this.aid("lcDing")) this.audio.play("ding");
     }
 
     if (p !== undefined && s !== p) {
@@ -110,7 +130,7 @@ class GameCoach {
         if (MISSED_TECH.has(s)) {
           st.missedTechs++; st.techs++; (st.missedTechFrames ||= []).push(f);
           if (this.cfg.callouts.missedTech) this.audio.play("tech_miss");
-        } else if (TECH[s]) { st.techs++; st.tech[TECH[s]] = (st.tech[TECH[s]] || 0) + 1; }
+        } else if (TECH[s]) { st.techs++; st.tech[TECH[s]] = (st.tech[TECH[s]] || 0) + 1; if (this.aid("techDing")) this.audio.play("ding_tech"); }
       }
       if (LYING.has(p) && GETUP[s]) { this.record(st.getups, this.getupHist, GETUP[s], "getup", 4, 3); (st.getupSeq ||= []).push([f, GETUP[s]]); }
 
@@ -177,6 +197,23 @@ class GameCoach {
     this.my.prev = m; this.my.prevPre = pre; this.op.prev = o;
   }
 
+  // aids: "on" for plain toggles; timing cues are "off" | "training" (vs CPU only) | "always"
+  aid(k) { const a = this.cfg.aids || {}; const v = a[k]; if (v === "always" || v === true) return true; if (v === "training") return !!this.meta.vsCpu; return false; }
+  timingCues(m, pm, s) {
+    if (!pm || !(this.aid("lcTiming") || this.aid("techTiming"))) return;
+    const air = m.isAirborne !== false && m.isAirborne !== 0;
+    const vy = m.positionY - pm.positionY; const ay = this._vy === undefined ? 0 : vy - this._vy; this._vy = vy;
+    if (!air) { this._lcCued = this._techCued = false; return; }
+    const lead = Math.round((this.cfg.aids?.leadMs ?? 50) / 16.67); // speaker + feed delay, in frames
+    const aerial = s >= 65 && s <= 69, tumble = isHitstun(s);
+    if (!aerial) this._lcCued = false;
+    if (!tumble) this._techCued = false;
+    if (!aerial && !tumble) return;
+    const fl = framesToLand(this.meta.stageId, m.positionX, m.positionY, vy, ay); if (fl == null) return;
+    // L-cancel: 7-frame window before landing, aim ~3 frames in; tech: 20-frame window, aim ~8 frames in
+    if (aerial && !this._lcCued && this.aid("lcTiming") && fl <= 3 + lead) { this._lcCued = true; this.audio.play("cue_lc"); }
+    if (tumble && !this._techCued && this.aid("techTiming") && fl <= 8 + lead) { this._techCued = true; this.audio.play("cue_tech"); }
+  }
   ledge(st, opt) { this.record(st.ledge, this.ledgeHist, opt, "ledge", 3, 3); (st.ledgeSeq ||= []).push([this.frameNo, opt]); }
   record(bucket, hist, opt) { bucket[opt] = (bucket[opt] || 0) + 1; hist.push(opt); if (hist.length > 4) hist.shift(); }
 

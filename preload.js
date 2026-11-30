@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("coach", {
   r2Hide: (id) => ipcRenderer.invoke("r2Hide", id),
   obsStatus: () => ipcRenderer.invoke("obsStatus"),
   artStatus: (rescan) => ipcRenderer.invoke("artStatus", rescan),
+  r2Banner: () => ipcRenderer.invoke("r2Banner"),
+  customArt: (k) => ipcRenderer.invoke("customArt", k),
   pickIso: () => ipcRenderer.invoke("pickIso"),
   pickArt: (char) => ipcRenderer.invoke("pickArt", char),
   clearArt: (char) => ipcRenderer.invoke("clearArt", char),
