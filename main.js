@@ -339,6 +339,14 @@ ipcMain.handle("r2Banner", () => {
   return null;
 });
 ipcMain.handle("customArt", (_e, k) => { const f = (cfg.artCustom || {})[k]; if (!f) return null; try { return require("./engine/art").charArt(k, 0, [], f); } catch { return null; } });
+// Aids: optional sound files (e.g. sounds you extracted from your own copy of Melee) instead of the built-in tones
+ipcMain.handle("pickSound", async (_e, key) => {
+  const r = await dialog.showOpenDialog(win, { title: "Choose a sound", properties: ["openFile"], filters: [{ name: "Sounds", extensions: ["wav", "mp3", "ogg", "flac", "m4a"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  cfg = { ...cfg, aidSounds: { ...(cfg.aidSounds || {}), [key]: r.filePaths[0] } }; saveConfig(); return cfg;
+});
+ipcMain.handle("clearSound", (_e, key) => { const a = { ...(cfg.aidSounds || {}) }; delete a[key]; cfg = { ...cfg, aidSounds: a }; saveConfig(); return cfg; });
+ipcMain.handle("readSound", (_e, key) => { const f = (cfg.aidSounds || {})[key]; if (!f) return null; try { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } catch { return null; } });
 ipcMain.handle("pickIso", async () => {
   const r = await dialog.showOpenDialog(win, { title: "Choose your Melee ISO", properties: ["openFile"], filters: [{ name: "Melee ISO", extensions: ["iso", "gcm"] }] });
   if (r.canceled || !r.filePaths[0]) return null;

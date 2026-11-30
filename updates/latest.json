@@ -1,9 +1,9 @@
 {
-  "version": "0.16.5",
+  "version": "0.17.0",
   "notes": [
-    "The new logo now shows on your Desktop, Start menu and pinned taskbar shortcuts, and in Settings → Apps",
-    "Sharper tray icon: Windows picks the right size for your screen"
+    "Settings → Aids: every sound (dings, timing cues, miss sounds) can use your own sound file instead of the built-in tone",
+    "Use my sound… to pick a WAV/MP3/OGG; Use built-in to switch back"
   ],
-  "file": "updates/app-0.16.5.mcupd",
+  "file": "updates/app-0.17.0.mcupd",
   "installer": false
 }

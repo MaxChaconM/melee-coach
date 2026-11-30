@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.16.5",
+  "version": "0.17.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -68,8 +68,8 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "The new logo now shows on your Desktop, Start menu and pinned taskbar shortcuts, and in Settings → Apps",
-    "Sharper tray icon: Windows picks the right size for your screen"
+    "Settings → Aids: every sound (dings, timing cues, miss sounds) can use your own sound file instead of the built-in tone",
+    "Use my sound… to pick a WAV/MP3/OGG; Use built-in to switch back"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

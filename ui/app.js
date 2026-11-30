@@ -1191,26 +1191,26 @@ function renderSettings() {
         <label class="k" for="aid-lcDing">Ding on a clean L-cancel</label><div><select id="aid-lcDing" data-aid="lcDing">
           <option value="off" ${(cfg.aids?.lcDing || "off") === "off" ? "selected" : ""}>Off</option>
           <option value="training" ${cfg.aids?.lcDing === "training" ? "selected" : ""}>Training only (vs CPU)</option>
-          <option value="always" ${cfg.aids?.lcDing === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="ding">Play</button></div>
+          <option value="always" ${cfg.aids?.lcDing === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="ding">Play</button> <span class="sndpick" data-sndkey="ding">${(cfg.aidSounds || {}).ding ? `<span class="sub" title="${esc(cfg.aidSounds.ding)}">${esc(cfg.aidSounds.ding.split(/[\\/]/).pop())}</span> <button class="linkbtn" data-sndclear="ding">Use built-in</button>` : `<button class="linkbtn" data-sndpick="ding">Use my sound…</button>`}</span></div>
         <label class="k" for="aid-techDing">Ding on a tech</label><div><select id="aid-techDing" data-aid="techDing">
           <option value="off" ${(cfg.aids?.techDing || "off") === "off" ? "selected" : ""}>Off</option>
           <option value="training" ${cfg.aids?.techDing === "training" ? "selected" : ""}>Training only (vs CPU)</option>
-          <option value="always" ${cfg.aids?.techDing === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="ding_tech">Play</button></div>
+          <option value="always" ${cfg.aids?.techDing === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="ding_tech">Play</button> <span class="sndpick" data-sndkey="ding_tech">${(cfg.aidSounds || {}).ding_tech ? `<span class="sub" title="${esc(cfg.aidSounds.ding_tech)}">${esc(cfg.aidSounds.ding_tech.split(/[\\/]/).pop())}</span> <button class="linkbtn" data-sndclear="ding_tech">Use built-in</button>` : `<button class="linkbtn" data-sndpick="ding_tech">Use my sound…</button>`}</span></div>
         <span class="k aid-group">Timing</span><div class="sub">A soft cue right before the window opens, so you learn the rhythm. It's predicted from your fall speed and the stage, so it's a guide, not frame-perfect.</div>
         <label class="k" for="aid-lcTiming">When to press L (L-cancel)</label><div><select id="aid-lcTiming" data-aid="lcTiming">
           <option value="off" ${(cfg.aids?.lcTiming || "off") === "off" ? "selected" : ""}>Off</option>
           <option value="training" ${cfg.aids?.lcTiming === "training" ? "selected" : ""}>Training only (vs CPU)</option>
-          <option value="always" ${cfg.aids?.lcTiming === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="cue_lc">Play</button></div>
+          <option value="always" ${cfg.aids?.lcTiming === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="cue_lc">Play</button> <span class="sndpick" data-sndkey="cue_lc">${(cfg.aidSounds || {}).cue_lc ? `<span class="sub" title="${esc(cfg.aidSounds.cue_lc)}">${esc(cfg.aidSounds.cue_lc.split(/[\\/]/).pop())}</span> <button class="linkbtn" data-sndclear="cue_lc">Use built-in</button>` : `<button class="linkbtn" data-sndpick="cue_lc">Use my sound…</button>`}</span></div>
         <label class="k" for="aid-techTiming">When to tech</label><div><select id="aid-techTiming" data-aid="techTiming">
           <option value="off" ${(cfg.aids?.techTiming || "off") === "off" ? "selected" : ""}>Off</option>
           <option value="training" ${cfg.aids?.techTiming === "training" ? "selected" : ""}>Training only (vs CPU)</option>
-          <option value="always" ${cfg.aids?.techTiming === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="cue_tech">Play</button></div>
+          <option value="always" ${cfg.aids?.techTiming === "always" ? "selected" : ""}>Always</option></select> <button class="linkbtn" data-test="cue_tech">Play</button> <span class="sndpick" data-sndkey="cue_tech">${(cfg.aidSounds || {}).cue_tech ? `<span class="sub" title="${esc(cfg.aidSounds.cue_tech)}">${esc(cfg.aidSounds.cue_tech.split(/[\\/]/).pop())}</span> <button class="linkbtn" data-sndclear="cue_tech">Use built-in</button>` : `<button class="linkbtn" data-sndpick="cue_tech">Use my sound…</button>`}</span></div>
         <label class="k" for="aid-lead">Cue timing</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="aid-lead" type="range" min="0" max="150" step="10" data-aid="leadMs" value="${cfg.aids?.leadMs ?? 50}"><b>${cfg.aids?.leadMs ?? 50} ms earlier</b>
           <div class="h" style="flex-basis:100%">If the cue sounds late (after you've already landed), raise this. Bluetooth headphones usually need 150.</div></div>
         <span class="k aid-group">Mistakes</span><div class="sub">Optional, in case you prefer to hear misses.</div>
-        <span class="k">Missed L-cancel</span><div>${sw("callouts.lcancel", "Low buzz", cfg.callouts?.lcancel)} <button class="linkbtn" data-test="lcancel_miss">Play</button></div>
-        <span class="k">Missed tech</span><div>${sw("callouts.missedTech", "Two-note sound", cfg.callouts?.missedTech)} <button class="linkbtn" data-test="tech_miss">Play</button></div>
-        <span class="k aid-group">General</span><div></div>
+        <span class="k">Missed L-cancel</span><div>${sw("callouts.lcancel", "Low buzz", cfg.callouts?.lcancel)} <button class="linkbtn" data-test="lcancel_miss">Play</button> <span class="sndpick" data-sndkey="lcancel_miss">${(cfg.aidSounds || {}).lcancel_miss ? `<span class="sub" title="${esc(cfg.aidSounds.lcancel_miss)}">${esc(cfg.aidSounds.lcancel_miss.split(/[\\/]/).pop())}</span> <button class="linkbtn" data-sndclear="lcancel_miss">Use built-in</button>` : `<button class="linkbtn" data-sndpick="lcancel_miss">Use my sound…</button>`}</span></div>
+        <span class="k">Missed tech</span><div>${sw("callouts.missedTech", "Two-note sound", cfg.callouts?.missedTech)} <button class="linkbtn" data-test="tech_miss">Play</button> <span class="sndpick" data-sndkey="tech_miss">${(cfg.aidSounds || {}).tech_miss ? `<span class="sub" title="${esc(cfg.aidSounds.tech_miss)}">${esc(cfg.aidSounds.tech_miss.split(/[\\/]/).pop())}</span> <button class="linkbtn" data-sndclear="tech_miss">Use built-in</button>` : `<button class="linkbtn" data-sndpick="tech_miss">Use my sound…</button>`}</span></div>
+        <span class="k aid-group">General</span><div class="h">Any aid can use your own sound file instead of the built-in tone, for example sounds you've extracted from your own copy of Melee with a tool like MeleeSsm.</div>
         <label class="k" for="vol">Volume</label><div><input id="vol" type="range" min="0" max="1" step="0.05" data-set="cueVolume" value="${cfg.cueVolume}"></div>
         <span class="k">Voice</span><div>${sw("voice", "Say “Coach connected” when the game is found", cfg.voice)}</div>
       </div></section>
@@ -1319,6 +1319,8 @@ function bind(el) {
   $$("[data-aid]", el).forEach((i) => { const ev = i.type === "range" ? "oninput" : "onchange"; i[ev] = async () => { const k = i.dataset.aid; const v = i.type === "range" ? +i.value : i.value;
     if (i.type === "range") { const b = i.parentElement.querySelector("b"); if (b) b.textContent = `${v} ms earlier`; }
     cfg = await api.setConfig({ aids: { ...(cfg.aids || {}), [k]: v } }); }; });
+  $$("[data-sndpick]", el).forEach((b) => b.onclick = async () => { const c = await api.pickSound(b.dataset.sndpick); if (c) { cfg = c; await loadCustomSound(b.dataset.sndpick); render(); } });
+  $$("[data-sndclear]", el).forEach((b) => b.onclick = async () => { cfg = await api.clearSound(b.dataset.sndclear); soundBufs.delete(b.dataset.sndclear); render(); });
   $$("[data-obs]", el).forEach((i) => i.onchange = async () => { const k = i.dataset.obs; const v = i.type === "checkbox" ? i.checked : k === "port" ? +i.value : i.value;
     cfg = await api.setConfig({ obs: { ...(cfg.obs || {}), [k]: v } }); });
   const artLine = async (rescan) => { const o = $("#artStatus", el); if (!o) return; const st = await api.artStatus(rescan); const n = Object.keys(st.custom || {}).length;
@@ -1369,7 +1371,7 @@ function bind(el) {
   if (view === "settings") renderClipCheck();
   $$("[data-act=addfolder]", el).forEach((b) => b.onclick = async () => { const f = await api.pickFolder(); if (f) { cfg = await api.setConfig({ importFolders: [...cfg.importFolders, f] }); render(); api.import({ folders: [f], sinceDays: 0 }); } });
   $$("[data-rmfolder]", el).forEach((b) => b.onclick = async () => { const l = [...cfg.importFolders]; l.splice(+b.dataset.rmfolder, 1); cfg = await api.setConfig({ importFolders: l }); render(); });
-  $$("[data-test]", el).forEach((b) => b.onclick = () => playCue(b.dataset.test));
+  $$("[data-test]", el).forEach((b) => b.onclick = async () => { const k = SOUND_KEY[b.dataset.test]; if (k && (cfg.aidSounds || {})[k]) await loadCustomSound(k); playCue(b.dataset.test); });
   $$("[data-target]", el).forEach((i) => i.onchange = async () => { cfg = await api.setConfig({ targets: { [i.dataset.target]: +i.value } }); });
   $$("[data-set]", el).forEach((i) => {
     const ev = i.type === "range" ? "input" : "change";
@@ -1388,7 +1390,24 @@ function bind(el) {
 
 // ------------------------------------------------------------------ audio (Web Audio, low latency)
 let actx = null;
+// your own sound files (Settings → Aids), decoded once and cached; the built-in tones are the fallback
+const SOUND_KEY = { ding: "ding", lcancel_hit: "ding", ding_tech: "ding_tech", cue_lc: "cue_lc", cue_tech: "cue_tech", lcancel_miss: "lcancel_miss", tech_miss: "tech_miss" };
+const soundBufs = new Map();
+async function loadCustomSound(k) {
+  const f = (cfg.aidSounds || {})[k]; if (!f) { soundBufs.delete(k); return null; }
+  const hit = soundBufs.get(k); if (hit && hit.file === f) return hit.buf;
+  try { actx ||= new AudioContext(); const ab = await api.readSound(k); if (!ab) return null; const buf = await actx.decodeAudioData(ab); soundBufs.set(k, { file: f, buf }); return buf; } catch { return null; }
+}
+function preloadSounds() { for (const k of Object.keys(cfg.aidSounds || {})) loadCustomSound(k); }
 function playCue(name) {
+  const k = SOUND_KEY[name]; const c = k && soundBufs.get(k);
+  if (c && c.file === (cfg.aidSounds || {})[k]) {
+    try { const src = actx.createBufferSource(), g = actx.createGain(); g.gain.value = (cfg.cueVolume ?? 0.6) * 1.4; src.buffer = c.buf; src.connect(g).connect(actx.destination); src.start(); return; } catch {}
+  }
+  if (k && (cfg.aidSounds || {})[k]) loadCustomSound(k); // first use: decode now, play the built-in this once
+  playTone(name);
+}
+function playTone(name) {
   try {
     actx ||= new AudioContext();
     const t0 = actx.currentTime + 0.003, vol = (cfg.cueVolume ?? 0.6) * 0.5, out = actx.destination;
@@ -1507,7 +1526,7 @@ function updateStatusBar() {
 }
 function updateLive() { const el = $(".live"); if (el && liveSnap) el.outerHTML = liveStrip(); else if (!el && liveSnap && view !== "games") render(); }
 
-(async () => { cfg = await api.config(); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render(); })();
+(async () => { cfg = await api.config(); preloadSounds(); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render(); })();
 api.on("r2", () => r2Refresh());
 api.on("obs", (r) => { if (!r.ok) alertBar("OBS clip: " + r.error); });
 function alertBar(msg) { const box = $("#sbImport"); box.hidden = false; $("#sbImportText").textContent = msg; $("#sbCount").textContent = ""; $("#sbFill").style.width = "0"; setTimeout(() => { box.hidden = true; }, 6000); }
