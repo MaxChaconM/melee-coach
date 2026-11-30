@@ -1,9 +1,11 @@
 {
-  "version": "0.17.0",
+  "version": "0.17.1",
   "notes": [
-    "Settings → Aids: every sound (dings, timing cues, miss sounds) can use your own sound file instead of the built-in tone",
-    "Use my sound… to pick a WAV/MP3/OGG; Use built-in to switch back"
+    "Switching between Melee and Rivals 2 now plays a quick diagonal wipe in the new game's colors, and pages fade in as you move around",
+    "Review: video controls sit right under the video (above your inputs), and Play turns into Pause while it's playing",
+    "Home: Last session numbers all line up, with titles on one line",
+    "Settings → Aids: icon buttons, a note to play a sound and a folder to pick your own, with a description on hover"
   ],
-  "file": "updates/app-0.17.0.mcupd",
+  "file": "updates/app-0.17.1.mcupd",
   "installer": false
 }
