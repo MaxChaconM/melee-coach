@@ -200,7 +200,7 @@ function recapCard() {
 
 // Home hero: your main's portrait (from your own texture pack), with record, latest match and highlights
 function homeHero() {
-  const mains = topCounts(games.map((g) => g.myChar), 1); const main = mains[0]?.[0] || "Captain Falcon";
+  const mains = topCounts(games.map((g) => g.myChar), 1); const main = mains[0]?.[0] || "Your main";
   const mine = games.filter((g) => g.myChar === main); const done = mine.filter((g) => g.complete !== false);
   const all = record(done); const recent = record(done.slice(0, 50));
   const latest = games[0]; const lv = latest ? metricVals(aggSummaries([latest])) : {};
@@ -976,7 +976,9 @@ async function markHlClips() {
 }
 
 // ------------------------------------------------------------------ MATCHUPS
-const muNotes = (c) => window.MATCHUPS?.[c] || window.MATCHUP_GENERIC;
+// the written tips are for Captain Falcon players; everyone else gets the general notes
+const myMain = () => topCounts(games.filter((g) => g.complete !== false).map((g) => g.myChar), 1)[0]?.[0];
+const muNotes = (c) => (myMain() === "Falcon" && window.MATCHUPS?.[c]) || window.MATCHUP_GENERIC;
 function muCard(c, compact) {
   const n = muNotes(c);
   if (compact) return `<section class="card"><div class="card-head">${chip(c, 26)}<h2>Vs ${esc(c)}</h2><button class="linkbtn end" data-mu="${esc(c)}">All notes →</button></div>
@@ -1192,7 +1194,7 @@ function renderSettings() {
   return `<div class="page"><h1 style="margin:0;font-size:22px">Settings</h1>
     <section class="card"><h2>You</h2><div class="set" style="margin-top:14px">
       <label class="k" for="cc">Connect code</label><div><input id="cc" type="text" data-set="connectCode" value="${esc(cfg.connectCode)}" placeholder="ABCD#123"><div class="h">How the coach finds you in online games.</div></div>
-      <label class="k" for="mp">Your port in local games</label><div><select id="mp" data-set="myPort"><option value="">Automatic (only Falcon, else port 1)</option>${[1, 2, 3, 4].map((p) => `<option value="${p}" ${cfg.myPort === p ? "selected" : ""}>Port ${p}</option>`).join("")}</select></div>
+      <label class="k" for="mp">Your port in local games</label><div><select id="mp" data-set="myPort"><option value="">Automatic (your main if only one player has it, else port 1)</option>${[1, 2, 3, 4].map((p) => `<option value="${p}" ${cfg.myPort === p ? "selected" : ""}>Port ${p}</option>`).join("")}</select></div>
     </div></section>
     <section class="card"><h2>Aids</h2><div class="sub" style="margin:4px 0 12px">Sounds that help while you play. Pick the ones you want; training-only aids play just in games against a CPU.</div>
       <div class="set">
@@ -1535,7 +1537,18 @@ function updateStatusBar() {
 }
 function updateLive() { const el = $(".live"); if (el && liveSnap) el.outerHTML = liveStrip(); else if (!el && liveSnap && view !== "games") render(); }
 
-(async () => { cfg = await api.config(); preloadSounds(); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render(); })();
+function showWelcome() {
+  const m = document.createElement("div"); m.className = "vmodal welcome"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Welcome to Melee Coach");
+  m.innerHTML = `<div class="vbox wbox"><svg width="64" height="64" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="44" fill="#0d1240"/><polygon points="68,26 132,26 176,70 176,130 132,174 68,174 24,130 24,70" fill="#3a2d00" stroke="#f5c400" stroke-width="12" stroke-linejoin="round"/><circle cx="100" cy="101" r="48" fill="#c99a00"/><circle cx="100" cy="97" r="46" fill="#f5c400"/><path d="M121.21 78.79 A30 30 0 1 0 121.21 121.21" fill="none" stroke="#b58a00" stroke-width="11" stroke-linecap="round"/><path d="M111.31 88.69 A16 16 0 1 0 111.31 111.31" fill="none" stroke="#b58a00" stroke-width="7" stroke-linecap="round"/></svg>
+    <h1>Welcome to Melee Coach</h1><div class="sub">Which game do you play? You can switch anytime from the top bar.</div>
+    <div class="wpick"><button class="wgame melee" data-wgame="melee"><b>Melee</b><span>Slippi or Melee Unlocked: live L-cancel and tech coaching, clips, matchups</span></button>
+      <button class="wgame rivals" data-wgame="rivals"><b>Rivals of Aether II</b><span>Your stats, game history, matchups and OBS clips</span></button></div></div>`;
+  document.body.appendChild(m);
+  $$("[data-wgame]", m).forEach((b) => b.onclick = async () => { const g = b.dataset.wgame; cfg = await api.setConfig({ onboarded: true, game: g });
+    if (g === "rivals" && !r2) r2 = await api.r2Data(); m.remove(); applyGame(); view = "home"; $$(".rail button").forEach((x) => x.classList.toggle("on", x.dataset.view === view)); render(); });
+}
+(async () => { cfg = await api.config(); preloadSounds(); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render();
+  if (!cfg.onboarded) showWelcome(); })();
 api.on("r2", () => r2Refresh());
 api.on("obs", (r) => { if (!r.ok) alertBar("OBS clip: " + r.error); });
 function alertBar(msg) { const box = $("#sbImport"); box.hidden = false; $("#sbImportText").textContent = msg; $("#sbCount").textContent = ""; $("#sbFill").style.width = "0"; setTimeout(() => { box.hidden = true; }, 6000); }

@@ -1,9 +1,11 @@
 {
-  "version": "0.17.3",
+  "version": "0.18.0",
   "notes": [
-    "Rivals 2: games someone left before the last stock show as Left early and no longer count as wins or losses (their stats are kept)",
-    "Applies to games already tracked too"
+    "First release!",
+    "New installs start with a welcome that asks which game you play (Melee or Rivals of Aether II)",
+    "In local games without a connect code, the coach recognizes you by the main it learned from your online games",
+    "Matchup tips written for Captain Falcon only show for Falcon mains; everyone else gets general notes"
   ],
-  "file": "updates/app-0.17.3.mcupd",
+  "file": "updates/app-0.18.0.mcupd",
   "installer": false
 }

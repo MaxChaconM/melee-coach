@@ -29,10 +29,9 @@ if (!cfg.aidsMigrated) { cfg.callouts = { ...cfg.callouts, lcancel: false, misse
 function loadConfig() {
   let c = {};
   try { c = JSON.parse(fs.readFileSync(CFG_FILE, "utf8")); } catch {}
-  // first run: pick up settings from the old command-line coach if it exists
+  // existing installs skip the first-run welcome; a brand-new install shows it
+  if (fs.existsSync(CFG_FILE)) c.onboarded ??= true;
   if (!fs.existsSync(CFG_FILE)) {
-    try { const old = JSON.parse(fs.readFileSync(path.join(os.homedir(), "Documents", "Github", "melee-coach", "config.json"), "utf8"));
-      c.connectCode = old.connectCode; } catch {}
   }
   if (!c.updateRepo) delete c.updateRepo; // empty means "use the default repository"
   return { ...DEFAULTS, ...c, callouts: { ...DEFAULTS.callouts, ...(c.callouts || {}) }, targets: { ...DEFAULTS.targets, ...(c.targets || {}) }, aids: { ...DEFAULTS.aids, ...(c.aids || {}) } };
@@ -41,6 +40,17 @@ function saveConfig() { fs.mkdirSync(USER, { recursive: true }); fs.writeFileSyn
 const getCfg = () => cfg;
 
 const store = new Store(path.join(USER, "games"));
+// Your main, learned from online games where your connect code identified you. In local games without a
+// code or a set port, a lone player on that character is taken to be you (instead of assuming port 1).
+function learnMain() {
+  try {
+    const { CHAR } = require("./engine/coach"); const n = {};
+    for (const g of store.list()) if (g.myCode && g.myChar) n[g.myChar] = (n[g.myChar] || 0) + 1;
+    const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+    const id = top && top[1] >= 5 ? CHAR.indexOf(top[0]) : -1;
+    if (id >= 0 && cfg.learnedMainId !== id) { cfg.learnedMainId = id; saveConfig(); }
+  } catch {}
+}
 const clips = new ClipRenderer({ userData: USER, ffmpeg: (() => { const v = path.join(__dirname, "vendor", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"); return fs.existsSync(v) ? v : path.join(USER, "bin", "ffmpeg.exe"); })(),
   getCfg: () => cfg, log: (m) => console.log(m),
   windowRect: () => { try { return require("electron").screen.getPrimaryDisplay().workArea; } catch { return null; } } });
@@ -158,7 +168,7 @@ async function runImport(folders, sinceDays) {
       send("import", { done: 0, total: Math.max(1, files.length), label: "Checking replays" });
       added = await importFiles(files, store, getCfg, (done, total, n) => send("import", { done, total, added: n }));
       send("import", { done: true, added, checked, label: !folders?.length ? "No replay folders set (Settings → Replays)" : !checked ? "No replays found in your folders" : null });
-      if (added) send("games", {});
+      if (added) { send("games", {}); learnMain(); }
     } catch (e) { console.log("[import]", e); send("import", { done: true, added, error: e.message, label: "Import failed: " + e.message }); }
     finally { importing = null; }
     return added;
@@ -407,6 +417,7 @@ app.whenReady().then(() => {
   setTimeout(() => runImport(cfg.importFolders, cfg.importSinceDays).then(upgradeOldGames), 1500);
   setTimeout(() => clips.prune(cfg.clipsKeepDays), 10000);
   releaseClipsLater(); // background clip prep starts once the app has been idle for a while
+  learnMain();
   setTimeout(refreshShortcutIcons, 5000);
   setTimeout(() => checkGithubUpdate(false), 30000); setInterval(() => checkGithubUpdate(false), 6 * 3600e3);
   setTimeout(cleanOldInstallers, 20000); // give the setup .exe time to exit after launching us

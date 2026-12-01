@@ -795,3 +795,15 @@ button.hero-card:hover, .hl-row:hover { transform: translateY(-1px); }
 body.theme-melee .stat::after { top: auto; bottom: 7px; }
 body.theme-melee .stat label { padding-right: 0; }
 .stat > span:last-child:not(:first-child) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+/* first-run welcome */
+.welcome { z-index: 90; }
+.wbox { width: min(720px, 100%); padding: 34px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.wbox h1 { margin: 8px 0 0; font-size: 26px; }
+.wpick { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; width: 100%; }
+.wgame { display: flex; flex-direction: column; gap: 6px; padding: 22px 18px; border-radius: 14px; text-align: left; color: #fff; border: 2px solid transparent; transition: transform .15s, border-color .15s; }
+.wgame b { font-size: 18px; font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: .5px; }
+.wgame span { font-size: 13px; opacity: .85; line-height: 1.4; }
+.wgame:hover, .wgame:focus-visible { transform: translateY(-2px); border-color: #fff; }
+.wgame.melee { background: linear-gradient(160deg, #3550b8, #10196a); box-shadow: inset 0 -3px 0 #ffb12a; }
+.wgame.rivals { background: linear-gradient(160deg, #ff3d9a, #5a2bd1 60%, #1b8fd6); }
+@media (max-width: 640px) { .wpick { grid-template-columns: 1fr; } }

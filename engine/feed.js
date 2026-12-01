@@ -19,7 +19,7 @@ function pickMe(settings, cfg) {
   if (players.length !== 2) return null;
   let me = players.find((p) => norm(p.connectCode) && norm(p.connectCode) === norm(cfg.connectCode));
   if (!me && cfg.myPort) me = players.find((p) => p.playerIndex === cfg.myPort - 1);
-  if (!me) { const f = players.filter((p) => p.characterId === 0); if (f.length === 1) me = f[0]; }
+  if (!me && Number.isInteger(cfg.learnedMainId)) { const f = players.filter((p) => p.characterId === cfg.learnedMainId); if (f.length === 1) me = f[0]; }
   if (!me) me = players.find((p) => p.playerIndex === 0) || players[0];
   return { me, opp: players.find((p) => p !== me) };
 }
