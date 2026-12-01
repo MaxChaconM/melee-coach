@@ -48,7 +48,7 @@ function renderR2Home() {
   const rows = r2CharRows(), t = r2Totals(rows);
   const recent = r2.games.slice(0, 8);
   const tile = (label, v, sub, tone) => `<div class="stat"><span>${label}</span><b style="color:${tone || "var(--text)"}">${v}</b><span class="sub">${sub}</span></div>`;
-  return `<div class="page">${r2Hero(rows, t)}
+  return `<div class="page">${r2Hero(rows, t)}<div id="r2Recap"></div>
     <section class="card"><div class="card-head"><h2>All time</h2><span class="sub">from the game's own stats, which count leaving a game as a loss; game-by-game records here leave those out</span></div>
       <div class="mustats">
         ${tile("Record", `${t.w || 0}–${t.l || 0}`, `${fmt(pct(t.w, t.m), "%")} wins`, pct(t.w, t.m) >= 50 ? "var(--teal)" : "var(--red)")}
@@ -94,7 +94,24 @@ function r2Hero(rows, t) {
             : `<div class="sub" style="margin-top:6px">Your best games show up here once Melee Coach has tracked a few.</div>`}</div>
       </div></div></section>`;
 }
+async function loadR2Recap() {
+  const box = $("#r2Recap"); if (!box) return; const r = await api.r2Recap(); if (!r || !box.isConnected) return;
+  const mins = Math.max(1, Math.round((r.endMs - r.startMs) / 60e3)), kd = r.deaths ? (r.kos / r.deaths).toFixed(2) : r.kos ? "∞" : "–";
+  const b = r.best;
+  box.innerHTML = `<section class="card r2recap"><div class="card-head"><div><div class="eyebrow">Last session</div><h2 style="margin:2px 0 0">${new Date(r.startMs).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })} · ${r.n} games · ${mins < 90 ? mins + " min" : (mins / 60).toFixed(1) + " h"}</h2></div></div>
+    <div class="stats" style="margin-top:12px">
+      <div class="stat"><label>Record</label><b style="color:${r.w >= r.l ? "var(--teal)" : "var(--red)"}">${r.w}–${r.l}</b><span>${r.early ? `${r.early} left early, not counted` : `${Math.round((100 * r.w) / Math.max(1, r.w + r.l))}% wins`}</span></div>
+      <div class="stat"><label>KO / deaths</label><b>${r.withStats ? `${r.kos} / ${r.deaths}` : "–"}</b><span>${r.withStats ? `${kd} K/D` : "no stats"}</span></div>
+      <div class="stat"><label>Damage</label><b>${r.withStats ? Math.round(r.dealt) + "%" : "–"}</b><span>${r.withStats ? `${Math.round(r.taken)}% taken` : ""}</span></div>
+      <div class="stat"><label>Parries</label><b>${r.parryTry ? `${r.parryOk}/${r.parryTry}` : "–"}</b><span>${r.parryTry ? Math.round((100 * r.parryOk) / r.parryTry) + "% landed" : "none tried"}</span></div>
+    </div>
+    <div class="recaprow">${b ? `<div class="hl-row">${r2chip(b.opp, 30)}<span><span class="eyebrow">Best game</span><br><b>vs ${esc(b.opp?.name || "–")}</b> <span class="sub">${b.stats.kos} KO · ${b.stats.deaths} deaths · ${Math.round(b.stats.dmgDealt)}% dealt</span></span>
+      ${b.clip ? `<button class="btn" data-clipfile="${esc(b.clip)}" data-title="Best game vs ${esc(b.opp?.name || "")}">▶ Clip</button>` : ""}</div>` : ""}
+      ${r.topOpp ? `<div><span class="eyebrow">Most faced</span><br><b>${esc(r.topOpp[0])}</b> <span class="sub">${r.topOpp[1]} game${r.topOpp[1] === 1 ? "" : "s"}</span></div>` : ""}</div></section>`;
+  $$("[data-clipfile]", box).forEach((x) => x.onclick = async () => { const url = await api.clipUrl(x.dataset.clipfile); if (url) showVideo(url, x.dataset.title || "Clip"); });
+}
 async function loadR2Hero() {
+  loadR2Recap();
   const hero = $("#r2Hero"); if (!hero) return;
   const banner = await api.r2Banner(); if (banner && hero.isConnected) { hero.style.setProperty("--banner", `url("${banner}")`); hero.classList.add("has-banner"); }
   const box = $("#r2Art"); const k = box.dataset.key; const r = await api.customArt(k); if (!box.isConnected) return;

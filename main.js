@@ -12,6 +12,13 @@ if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 const USER = app.getPath("userData");
 const CFG_FILE = path.join(USER, "config.json");
+// app log for problem reports: everything printed by the app, kept to ~2 MB
+const LOG_FILE = path.join(USER, "app.log");
+try { if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 2e6) fs.renameSync(LOG_FILE, LOG_FILE.replace(/\.log$/, ".old.log")); } catch {}
+for (const lvl of ["log", "warn", "error"]) { const orig = console[lvl].bind(console);
+  console[lvl] = (...a) => { orig(...a); try { fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} ${lvl === "log" ? "" : lvl.toUpperCase() + " "}${a.map((x) => (x instanceof Error ? x.stack : typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`); } catch {} }; }
+process.on("uncaughtException", (e) => console.error("[uncaught]", e));
+process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
 const DEFAULTS = {
   connectCode: "", myPort: null, host: "127.0.0.1", port: 51441,
   callouts: { lcancel: true, missedTech: true }, lcancelSuccessTick: false, voice: true, cueVolume: 0.6,
@@ -188,10 +195,27 @@ async function obsSaveFor(ids) {
   try { const file = await obs.saveReplay(); if (file) for (const id of ids.slice(-1)) rivals.setClip(id, file); send("obs", { ok: true, file }); }
   catch (e) { console.log("[obs]", e.message); send("obs", { ok: false, error: e.message }); }
 }
-const rivals = new RivalsTracker({ userData: USER, onChange: () => send("r2", {}), onNew: (ids) => obsSaveFor(ids), log: (m) => console.log(m) });
+const rivals = new RivalsTracker({ userData: USER, onChange: () => send("r2", {}), onNew: (ids) => { obsSaveFor(ids); scheduleR2Recap(); }, log: (m) => console.log(m) });
+// Rivals 2 session recap: 10 minutes after the last game, if the session had at least 3 games
+let r2RecapTimer = null;
+function scheduleR2Recap() {
+  clearTimeout(r2RecapTimer);
+  r2RecapTimer = setTimeout(() => {
+    try {
+      const { r2Sessions, r2Recap } = require("./engine/rivals"); const s = r2Sessions(rivals.list())[0];
+      if (!s || s.games.length < 3 || Date.now() - s.endMs > 60 * 60e3) return;
+      const r = r2Recap(s); const { Notification } = require("electron");
+      const n = new Notification({ title: `Rivals 2 session: ${r.w}–${r.l}`, body: `${r.n} games${r.withStats ? ` · ${r.kos} KO, ${r.deaths} deaths` : ""}${r.topOpp ? ` · mostly vs ${r.topOpp[0]}` : ""}. Click for your recap.` });
+      n.on("click", () => { if (win) { win.show(); win.focus(); } cfg = { ...cfg, game: "rivals" }; saveConfig(); send("config", cfg); send("goto", { view: "home" }); }); n.show();
+      send("r2", {});
+    } catch (e) { console.log("[r2 recap]", e.message); }
+  }, 10 * 60e3);
+}
 ipcMain.handle("obsStatus", () => { obs.ready = null; try { obs.ws && obs.ws.close(); } catch {} return obs.status(); });
 ipcMain.handle("obsSaveNow", async () => { try { const file = await obs.saveReplay(); const g = rivals.list()[0]; if (file && g) rivals.setClip(g.id, file); return { ok: true, file }; } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle("clipUrl", (_e, file) => (file && fs.existsSync(file) ? require("url").pathToFileURL(file).href : null));
+ipcMain.handle("r2Recap", () => { try { const { r2Sessions, r2Recap } = require("./engine/rivals"); const s = r2Sessions(rivals.list())[0];
+  if (!s || s.games.length < 3 || Date.now() - s.endMs > 36 * 3600e3) return null; return r2Recap(s); } catch { return null; } });
 ipcMain.handle("r2Data", () => {
   const stats = rivals.stats(); const tag = stats ? mainTag(stats) : null;
   return { available: rivals.available(), root: rivals.root, games: rivals.list(), stats: tag ? stats[tag] : null, tag, myChars: rivals.myChars(stats) };
@@ -357,6 +381,24 @@ ipcMain.handle("pickSound", async (_e, key) => {
 });
 ipcMain.handle("clearSound", (_e, key) => { const a = { ...(cfg.aidSounds || {}) }; delete a[key]; cfg = { ...cfg, aidSounds: a }; saveConfig(); return cfg; });
 ipcMain.handle("readSound", (_e, key) => { const f = (cfg.aidSounds || {})[key]; if (!f) return null; try { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } catch { return null; } });
+// Report a problem: one readable text file with the note, versions, settings (secrets removed) and recent logs
+ipcMain.handle("saveReport", (_e, { note, logs }) => {
+  const tail = (f, n) => { try { return fs.readFileSync(f, "utf8").split("\n").slice(-n).join("\n"); } catch { return "(none)"; } };
+  const safe = JSON.parse(JSON.stringify(cfg));
+  const scrub = (o) => { for (const k of Object.keys(o || {})) { if (/pass|token|secret/i.test(k)) o[k] = o[k] ? "(removed)" : ""; else if (o[k] && typeof o[k] === "object") scrub(o[k]); } };
+  scrub(safe); delete safe.playerNotes; delete safe.r2Notes;
+  const os = require("os"); const v = readVersion();
+  const lines = [`Melee Coach problem report`, `Created: ${new Date().toString()}`, ``, `--- What happened ---`, note || "(no description)", ``,
+    `--- System ---`, `Melee Coach ${v} · Electron ${process.versions.electron} · ${os.type()} ${os.release()} (${os.arch()}) · ${Math.round(os.totalmem() / 1073741824)} GB RAM`,
+    `Game mode: ${cfg.game || "melee"} · Melee games: ${store.list().length} · Rivals 2 tracked: ${(() => { try { return rivals.list().length; } catch { return "?"; } })()}`,
+    `Slippi: ${(() => { try { const c = clips.check(); return c.ok ? "found" : (c.problems || []).join("; "); } catch (e) { return e.message; } })()}`,
+    ``, `--- Settings (passwords removed, notes left out) ---`, JSON.stringify(safe, null, 2)];
+  if (logs) lines.push(``, `--- App log (last 400 lines) ---`, tail(LOG_FILE, 400), ``, `--- Clip recording log (last 150 lines) ---`, tail(path.join(USER, "clip-render.log"), 150));
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  const file = path.join(app.getPath("downloads"), `Melee Coach report ${stamp}.txt`);
+  fs.writeFileSync(file, lines.join("\n")); shell.showItemInFolder(file);
+  console.log("[report] saved", file); return file;
+});
 ipcMain.handle("pickIso", async () => {
   const r = await dialog.showOpenDialog(win, { title: "Choose your Melee ISO", properties: ["openFile"], filters: [{ name: "Melee ISO", extensions: ["iso", "gcm"] }] });
   if (r.canceled || !r.filePaths[0]) return null;

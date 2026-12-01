@@ -997,20 +997,13 @@ function playerList() {
   return Object.entries(by).map(([code, l]) => ({ code, l, name: l.find((g) => g.oppName)?.oppName || "", r: record(l.filter((g) => g.complete !== false)) })).sort((a, b) => b.l.length - a.l.length);
 }
 function mergeCounts(objs) { const o = {}; for (const x of objs) for (const [k, v] of Object.entries(x || {})) o[k] = (o[k] || 0) + v; return o; }
-function renderPlayers() {
-  const ps = playerList();
-  if (!ui.player || !ps.some((p) => p.code === ui.player)) ui.player = ps[0]?.code;
-  const p = ps.find((x) => x.code === ui.player);
-  const head = muToggle();
-  if (!p) return `<div class="page">${head}<div class="card empty">No online opponents yet.</div></div>`;
-  const l = p.l, wr = pct(p.r.w, p.r.w + p.r.l);
-  const chars = topCounts(l.map((g) => g.oppChar), 6);
+// plain-language tendencies of one opponent, from your games against them (Players view + scouting)
+function oppReads(l) {
   const H = { techs: l.reduce((a, g) => a + (g.oppHabits?.techs || 0), 0), missed: l.reduce((a, g) => a + (g.oppHabits?.missedTechs || 0), 0),
     tech: mergeCounts(l.map((g) => g.oppHabits?.tech)), getups: mergeCounts(l.map((g) => g.oppHabits?.getups)), ledge: mergeCounts(l.map((g) => g.oppHabits?.ledge)) };
   const tracked = l.filter((g) => g.oppHabits).length;
   const killedBy = topCounts(l.flatMap((g) => g.killedBy || [])), killsWith = topCounts(l.flatMap((g) => g.killsWith || []));
   const deaths = l.reduce((a, g) => a + (g.killedBy || []).length, 0), kills = l.reduce((a, g) => a + (g.killsWith || []).length, 0);
-  const hls = l.flatMap((g) => (g.highlights || []).map((h) => ({ ...h, g }))).sort((a, b) => b.score - a.score).slice(0, 5);
   const share = (o, k) => { const t = Object.values(o).reduce((a, b) => a + b, 0); return t ? Math.round((100 * (o[k] || 0)) / t) : 0; };
   const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
   // reads: plain-language tendencies worth exploiting
@@ -1022,6 +1015,18 @@ function renderPlayers() {
   const tl = top(H.ledge); if (tl && Object.values(H.ledge).reduce((a, b) => a + b, 0) >= 4 && share(H.ledge, tl[0]) >= 50) reads.push(`On ledge they go for ${tl[0]} ${share(H.ledge, tl[0])}% of the time.`);
   if (killedBy[0] && deaths >= 3) reads.push(`${killedBy[0][1]} of your ${deaths} deaths to them were ${killedBy[0][0]}. Respect its range at high percent.`);
   if (killsWith[0] && kills >= 3) reads.push(`Your best finisher on them: ${killsWith[0][0]} (${killsWith[0][1]} of ${kills} kills).`);
+  return { H, tracked, killedBy, killsWith, deaths, kills, reads, techTotal };
+}
+function renderPlayers() {
+  const ps = playerList();
+  if (!ui.player || !ps.some((p) => p.code === ui.player)) ui.player = ps[0]?.code;
+  const p = ps.find((x) => x.code === ui.player);
+  const head = muToggle();
+  if (!p) return `<div class="page">${head}<div class="card empty">No online opponents yet.</div></div>`;
+  const l = p.l, wr = pct(p.r.w, p.r.w + p.r.l);
+  const chars = topCounts(l.map((g) => g.oppChar), 6);
+  const { H, tracked, killedBy, killsWith, deaths, kills, reads, techTotal } = oppReads(l);
+  const hls = l.flatMap((g) => (g.highlights || []).map((h) => ({ ...h, g }))).sort((a, b) => b.score - a.score).slice(0, 5);
   const note = (cfg.playerNotes || {})[p.code] || "";
   const bars = (rows, total, color) => rows.length ? rows.map(([k, n]) => `<div class="kbar"><span>${esc(k)}</span><span class="track"><i style="width:${(100 * n) / Math.max(1, total)}%;background:${color}"></i></span><b>${n}</b></div>`).join("") : `<div class="sub">No data yet.</div>`;
   const obars = (o) => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return bars(e, e.reduce((a, [, n]) => a + n, 0), "var(--yellow)"); };
@@ -1192,6 +1197,8 @@ function renderProgress() {
 function renderSettings() {
   const sw = (key, label, val) => `<label class="switch"><input type="checkbox" data-set="${key}" ${val ? "checked" : ""}> ${label}</label>`;
   return `<div class="page"><h1 style="margin:0;font-size:22px">Settings</h1>
+    <section class="card helpcard"><div class="card-head"><div><h2 style="margin:0">Help &amp; feedback</h2><div class="sub">Something not working, or an idea? Send a report: it saves one text file you can share.</div></div>
+      <div class="end" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="report">Report a problem</button><button class="btn" data-act="issues">Suggest an idea</button></div></div></section>
     <section class="card"><h2>You</h2><div class="set" style="margin-top:14px">
       <label class="k" for="cc">Connect code</label><div><input id="cc" type="text" data-set="connectCode" value="${esc(cfg.connectCode)}" placeholder="ABCD#123"><div class="h">How the coach finds you in online games.</div></div>
       <label class="k" for="mp">Your port in local games</label><div><select id="mp" data-set="myPort"><option value="">Automatic (your main if only one player has it, else port 1)</option>${[1, 2, 3, 4].map((p) => `<option value="${p}" ${cfg.myPort === p ? "selected" : ""}>Port ${p}</option>`).join("")}</select></div>
@@ -1221,6 +1228,10 @@ function renderSettings() {
         <span class="k aid-group">Mistakes</span><div class="sub">Optional, in case you prefer to hear misses.</div>
         <span class="k">Missed L-cancel</span><div>${sw("callouts.lcancel", "Low buzz", cfg.callouts?.lcancel)} <button class="btn icon aidbtn" data-test="lcancel_miss" aria-label="Play this sound" data-tip="Play this sound"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button> <span class="sndpick" data-sndkey="lcancel_miss">${(cfg.aidSounds || {}).lcancel_miss ? `<span class="sub" title="${esc(cfg.aidSounds.lcancel_miss)}">${esc(cfg.aidSounds.lcancel_miss.split(/[\\/]/).pop())}</span> <button class="btn icon aidbtn" data-tip="Go back to the built-in sound" aria-label="Use the built-in sound" data-sndclear="lcancel_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : `<button class="btn icon aidbtn" data-tip="Use your own sound file (WAV, MP3, OGG…)" aria-label="Use your own sound file" data-sndpick="lcancel_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>`}</span></div>
         <span class="k">Missed tech</span><div>${sw("callouts.missedTech", "Two-note sound", cfg.callouts?.missedTech)} <button class="btn icon aidbtn" data-test="tech_miss" aria-label="Play this sound" data-tip="Play this sound"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button> <span class="sndpick" data-sndkey="tech_miss">${(cfg.aidSounds || {}).tech_miss ? `<span class="sub" title="${esc(cfg.aidSounds.tech_miss)}">${esc(cfg.aidSounds.tech_miss.split(/[\\/]/).pop())}</span> <button class="btn icon aidbtn" data-tip="Go back to the built-in sound" aria-label="Use the built-in sound" data-sndclear="tech_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : `<button class="btn icon aidbtn" data-tip="Use your own sound file (WAV, MP3, OGG…)" aria-label="Use your own sound file" data-sndpick="tech_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>`}</span></div>
+        <span class="k aid-group">Scouting</span><div class="sub">When an online game starts against someone you've played, show your record and their habits.</div>
+        <span class="k">Scouting card</span><div>${sw("scout.on", "Show it in Melee Coach", cfg.scout?.on !== false)}</div>
+        <span class="k">Notification</span><div>${sw("scout.notify", "Also send a Windows notification", cfg.scout?.notify !== false)}</div>
+        <span class="k">Voice</span><div>${sw("scout.voice", "Read the record and top read out loud", !!cfg.scout?.voice)}</div>
         <span class="k aid-group">General</span><div class="h">Any aid can use your own sound file instead of the built-in tone, for example sounds you've extracted from your own copy of Melee with a tool like MeleeSsm.</div>
         <label class="k" for="vol">Volume</label><div><input id="vol" type="range" min="0" max="1" step="0.05" data-set="cueVolume" value="${cfg.cueVolume}"></div>
         <span class="k">Voice</span><div>${sw("voice", "Say “Coach connected” when the game is found", cfg.voice)}</div>
@@ -1342,6 +1353,8 @@ function bind(el) {
   $$("[data-act=isoPick]", el).forEach((b) => b.onclick = async () => { const o = $("#artStatus", el); o.textContent = "Reading portraits…"; await api.pickIso(); artLine(false); });
   if ($("#artStatus", el)) artLine(false);
   $$("[data-act=artRescan]", el).forEach((b) => b.onclick = () => artLine(true));
+  $$("[data-act=report]", el).forEach((b) => b.onclick = () => showReport());
+  $$("[data-act=issues]", el).forEach((b) => b.onclick = () => api.openExternal("https://github.com/MaxChaconM/melee-coach/issues/new"));
   $$("[data-act=checkUpdate]", el).forEach((b) => b.onclick = async () => { const o = $("#updStatus"); o.textContent = "Checking…"; const r = await api.checkUpdate();
     o.textContent = r.state === "current" ? `Up to date (v${r.version})` : r.state === "applied" ? `v${r.version} installed.`  : r.state === "installer" ? `v${r.version} needs the full installer` : r.state === "error" ? `Couldn't check: ${r.error}` : "Off"; });
   $$("[data-act=checkUpdate]", el).forEach((b) => { const orig = b.onclick; b.onclick = async () => { await orig(); const o = $("#updStatus");
@@ -1390,7 +1403,7 @@ function bind(el) {
       const k = i.dataset.set; let v = i.type === "checkbox" ? i.checked : i.type === "range" ? +i.value : i.value;
       if (k === "myPort") v = v ? +v : null;
       if (k === "clipsPerGame" || k === "clipsKeepDays" || k === "clipsIdleMin") v = +v;
-      const patch = k.startsWith("callouts.") ? { callouts: { [k.split(".")[1]]: v } } : { [k]: v };
+      const patch = k.startsWith("callouts.") ? { callouts: { [k.split(".")[1]]: v } } : k.startsWith("scout.") ? { scout: { ...(cfg.scout || {}), [k.split(".")[1]]: v } } : { [k]: v };
       cfg = await api.setConfig(patch);
       if (k === "theme") applyGame();
       if (k === "artSource") { const o = $("#artStatus"); if (o) o.textContent = "Updated, Home will use it next time you open it."; }
@@ -1468,9 +1481,40 @@ api.on("update", showUpdate);
 $("#updRestart").onclick = () => api.restartApp();
 $("#updLater").onclick = () => { $("#updToast").hidden = true; };
 $("#updClose").onclick = () => { $("#updToast").hidden = true; };
+// ---------------------------------------------------------------- opponent scouting at game start
+function scoutFor(meta) {
+  if (!meta || meta.vsCpu || !meta.oppCode) return null;
+  const l = games.filter((g) => g.oppCode === meta.oppCode); if (!l.length) return { first: true, meta };
+  const done = l.filter((g) => g.complete !== false), r = record(done);
+  const vsChar = done.filter((g) => g.oppChar === meta.oppChar), rc = record(vsChar);
+  const { reads } = oppReads(l);
+  return { meta, n: l.length, r, rc, last: l[0].startedAt, reads, note: (cfg.playerNotes || {})[meta.oppCode] || "" };
+}
+function showScout(sc) {
+  $("#scout")?.remove(); if (!sc) return;
+  const m = sc.meta, name = m.oppName || m.oppCode;
+  const el = document.createElement("aside"); el.id = "scout"; el.className = "scout"; el.setAttribute("aria-live", "polite");
+  el.innerHTML = sc.first ? `<div class="card-head">${chip(m.oppChar, 30)}<div><div class="eyebrow">Scouting</div><b>First game vs ${esc(name)}</b></div><button class="toast-x end" aria-label="Close">×</button></div>
+      <div class="sub" style="margin-top:6px">${esc(m.oppCode)} · ${esc(m.oppChar)}. Melee Coach starts learning their habits this game.</div>`
+    : `<div class="card-head">${chip(m.oppChar, 30)}<div style="min-width:0"><div class="eyebrow">Scouting · ${sc.n} game${sc.n === 1 ? "" : "s"} before</div><b>vs ${esc(name)}</b> <span class="sub">${esc(m.oppCode)}</span></div><button class="toast-x end" aria-label="Close">×</button></div>
+      <div class="scout-rec"><div><b style="color:${sc.r.w >= sc.r.l ? "var(--teal)" : "var(--red)"}">${sc.r.w}–${sc.r.l}</b><span class="sub">overall</span></div>
+        ${sc.rc.w + sc.rc.l && sc.rc.w + sc.rc.l !== sc.r.w + sc.r.l ? `<div><b>${sc.rc.w}–${sc.rc.l}</b><span class="sub">vs their ${esc(m.oppChar)}</span></div>` : ""}<div><b>${esc(day(sc.last))}</b><span class="sub">last played</span></div></div>
+      ${sc.reads.length ? `<ul class="tips mine">${sc.reads.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="sub" style="margin-top:8px">Not enough games for reads yet.</div>`}
+      ${sc.note ? `<div class="scout-note"><span class="eyebrow">Your notes</span>${esc(sc.note)}</div>` : ""}`;
+  $(".toast-x", el).onclick = () => el.remove(); document.body.appendChild(el);
+}
+function scoutNotify(sc) {
+  if (!sc || sc.first) return;
+  try { new Notification(`vs ${sc.meta.oppName || sc.meta.oppCode} · ${sc.r.w}–${sc.r.l}`, { body: [sc.reads[0], sc.note && `Notes: ${sc.note}`].filter(Boolean).join("\n") || `${sc.n} games before`, silent: true }); } catch {}
+}
+api.on("gameStart", (meta) => {
+  if (cfg.game !== "rivals" && cfg.scout?.on !== false) { const sc = scoutFor(meta); showScout(sc);
+    if (cfg.scout?.notify !== false) scoutNotify(sc);
+    if (cfg.scout?.voice && sc && !sc.first) setTimeout(() => say(`${sc.r.w} and ${sc.r.l} against them.${sc.reads[0] ? " " + sc.reads[0].split(".")[0] + "." : ""}`), 2500); }
+});
 api.on("gameStart", () => { liveGame = true;
   if (cfg.focus && cfg.focusVoice !== false && cfg.game !== "rivals") setTimeout(() => say(`Focus: ${metric(cfg.focus.key).name.toLowerCase()}`), 1200); });
-api.on("gameEnd", () => { liveGame = false; api.pendingUpdate().then((u) => u && showUpdate({ state: "ready", ...u })); });
+api.on("gameEnd", () => { liveGame = false; setTimeout(() => $("#scout")?.remove(), 15000); api.pendingUpdate().then((u) => u && showUpdate({ state: "ready", ...u })); });
 api.pendingUpdate().then((u) => u && showUpdate({ state: "ready", ...u }));
 api.justUpdated().then((u) => { $(".ver") && ($(".ver").textContent = "v" + u.to); if (u.from) showUpdate({ state: "done", ...u }); });
 api.on("clip", (ev) => {
@@ -1504,7 +1548,8 @@ api.on("clip", (ev) => {
   if (ev.type === "done" && view === "review") markRecorded();
 });
 api.on("say", say);
-api.on("config", (c) => { cfg = c; });
+api.on("config", async (c) => { const was = cfg.game; cfg = c;
+  if ((c.game || "melee") !== (was || "melee")) { if (c.game === "rivals" && !r2) r2 = await api.r2Data(); applyGame(); render(); } });
 api.on("status", (s) => { setTimeout(updateStatusBar); const changed = s.connected !== status.connected || s.inGame !== status.inGame; status = s; if (!s.inGame) liveSnap = null; if (changed && view !== "games") render(); else if (changed) updateLive(); });
 api.on("live", (snap) => { const first = !liveSnap; liveSnap = snap; if (first && view !== "games") render(); else updateLive(); });
 api.on("gameEnd", async () => { liveSnap = null; cache.clear(); await refresh(); });
@@ -1537,6 +1582,22 @@ function updateStatusBar() {
 }
 function updateLive() { const el = $(".live"); if (el && liveSnap) el.outerHTML = liveStrip(); else if (!el && liveSnap && view !== "games") render(); }
 
+function showReport() {
+  const m = document.createElement("div"); m.className = "vmodal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Report a problem");
+  m.innerHTML = `<div class="vbox rbox"><div class="card-head"><b style="font-size:16px">Report a problem</b><button class="toast-x end" aria-label="Close">×</button></div>
+    <label class="sub" for="rnote" style="display:block;margin:12px 0 6px">What happened, and what were you doing right before? Steps to make it happen again help a lot.</label>
+    <textarea id="rnote" rows="6" placeholder="e.g. I clicked Record full match on my last game and it got stuck at 40%"></textarea>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="rlogs" checked> Include the app's logs and settings (passwords and your notes are left out)</label>
+    <div class="sub rres" style="margin-top:10px"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save report</button></div></div>`;
+  const close = () => { m.remove(); document.removeEventListener("keydown", onKey); }; const onKey = (e) => { if (e.key === "Escape") close(); };
+  $(".toast-x", m).onclick = close; $("[data-x]", m).onclick = close; document.addEventListener("keydown", onKey);
+  $("[data-save]", m).onclick = async () => { const b = $("[data-save]", m); b.disabled = true; b.textContent = "Saving…";
+    try { const f = await api.saveReport({ note: $("#rnote", m).value.trim(), logs: $("#rlogs", m).checked });
+      $(".rres", m).innerHTML = `<span class="good">Saved</span> to your Downloads folder as <b>${esc(f.split(/[\\/]/).pop())}</b> (it's open in File Explorer). Send that file to whoever shared Melee Coach with you, or attach it to a GitHub issue.`;
+      b.textContent = "Saved"; $("[data-x]", m).textContent = "Close"; } catch (e) { $(".rres", m).innerHTML = `<span class="bad">Couldn't save the report: ${esc(e.message)}</span>`; b.disabled = false; b.textContent = "Save report"; } };
+  document.body.appendChild(m); setTimeout(() => $("#rnote", m).focus(), 50);
+}
 function showWelcome() {
   const m = document.createElement("div"); m.className = "vmodal welcome"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Welcome to Melee Coach");
   m.innerHTML = `<div class="vbox wbox"><svg width="64" height="64" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="44" fill="#0d1240"/><polygon points="68,26 132,26 176,70 176,130 132,174 68,174 24,130 24,70" fill="#3a2d00" stroke="#f5c400" stroke-width="12" stroke-linejoin="round"/><circle cx="100" cy="101" r="48" fill="#c99a00"/><circle cx="100" cy="97" r="46" fill="#f5c400"/><path d="M121.21 78.79 A30 30 0 1 0 121.21 121.21" fill="none" stroke="#b58a00" stroke-width="11" stroke-linecap="round"/><path d="M111.31 88.69 A16 16 0 1 0 111.31 111.31" fill="none" stroke="#b58a00" stroke-width="7" stroke-linecap="round"/></svg>

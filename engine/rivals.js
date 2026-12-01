@@ -173,4 +173,21 @@ class RivalsTracker {
   }
 }
 
-module.exports = { parseReplay, parseStats, mainTag, charFromId, RivalsTracker, sumModes };
+// Play sessions: games no more than 30 minutes apart. Newest first. Left-early games are kept but not counted.
+function r2Sessions(list) {
+  const gs = list.filter((g) => !g.hidden).slice().sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)); const out = [];
+  for (const g of gs) { const t = Date.parse(g.startedAt), last = out[out.length - 1];
+    if (last && t - last.endMs < 30 * 60e3) { last.games.push(g); last.endMs = t + (g.durationSec || 0) * 1000; }
+    else out.push({ startMs: t, endMs: t + (g.durationSec || 0) * 1000, games: [g] }); }
+  return out.reverse();
+}
+function r2Recap(sess) {
+  const gs = sess.games, w = gs.filter((g) => g.result === "win").length, l = gs.filter((g) => g.result === "loss").length;
+  const st = gs.filter((g) => g.stats), sum = (k) => st.reduce((a, g) => a + (g.stats[k] || 0), 0);
+  const opp = {}; for (const g of gs) if (g.opp?.name) opp[g.opp.name] = (opp[g.opp.name] || 0) + 1;
+  const best = st.filter((g) => g.result === "win").sort((a, b) => (b.stats.kos - b.stats.deaths) - (a.stats.kos - a.stats.deaths) || b.stats.dmgDealt - a.stats.dmgDealt)[0] || null;
+  return { n: gs.length, w, l, early: gs.filter((g) => g.endedEarly).length, kos: sum("kos"), deaths: sum("deaths"), dealt: sum("dmgDealt"), taken: sum("dmgTaken"),
+    parryOk: sum("parryOk"), parryTry: sum("parryTry"), withStats: st.length, topOpp: Object.entries(opp).sort((a, b) => b[1] - a[1])[0] || null, best, startMs: sess.startMs, endMs: sess.endMs };
+}
+
+module.exports = { parseReplay, parseStats, mainTag, charFromId, RivalsTracker, sumModes, r2Sessions, r2Recap };

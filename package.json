@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,10 +71,9 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "First release!",
-    "New installs start with a welcome that asks which game you play (Melee or Rivals of Aether II)",
-    "In local games without a connect code, the coach recognizes you by the main it learned from your online games",
-    "Matchup tips written for Captain Falcon only show for Falcon mains; everyone else gets general notes"
+    "Report a problem (Settings → Help & feedback): saves one text file with your note and the app's logs to send, with passwords and notes left out",
+    "Opponent scouting: when an online Melee game starts against someone you've played, see your record, their habits and your notes (card + Windows notification, optional voice)",
+    "Rivals 2 session recap: a summary card on Rivals Home and a notification 10 minutes after a session of 3+ games"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }
