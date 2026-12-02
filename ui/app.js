@@ -156,7 +156,10 @@ function applyGame() {
 }
 function render() {
   const el = $("#content");
-  if (ui._lastView !== view + (cfg.game || "")) { ui._lastView = view + (cfg.game || ""); el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); }
+  const entering = ui._lastView !== view + (cfg.game || "");
+  if (entering) { ui._lastView = view + (cfg.game || ""); el.classList.remove("enter", "swap"); void el.offsetWidth; el.classList.add("enter"); ui._countUp = true; }
+  else if (ui._swap) { el.classList.remove("enter", "swap"); void el.offsetWidth; el.classList.add("swap"); }
+  ui._swap = false;
   applyGame();
   if (cfg.game === "rivals" && view !== "settings") {
     el.innerHTML = view === "games" ? renderR2Games() : view === "matchups" ? renderR2Matchups() : view === "review" ? renderR2Review()
@@ -332,7 +335,7 @@ function renderHome() {
     <div class="grid2">
       <section class="card"><div class="card-head"><h2>Progress</h2><span class="sub">by session</span>
         <div class="seg end">${["lc", "tech", "opk"].map((k) => `<button class="${ui.progMetric === k ? "on" : ""}" data-prog="${k}">${{ lc: "L-cancel", tech: "Techs", opk: "Openings/kill" }[k]}</button>`).join("")}</div></div>
-        <div id="progChart">${progressBars(prog, pm)}</div>
+        <div id="progChart" data-compact="1">${progressBars(prog, pm, true)}</div>
       </section>
       <section class="card"><div class="card-head"><h2>Matchups</h2><span class="sub">last session</span></div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">
@@ -353,7 +356,7 @@ function renderHome() {
 // hover a point for its value. points: [{ label, sub, v, tone }], opts: { unit, target, lowerBetter, max, name, fmt }
 function trendChart(points, o = {}) {
   const pts = points.filter((p) => p.v != null); if (pts.length < 1) return '<div class="sub" style="margin-top:14px">Not enough data yet.</div>';
-  const W = 1100, H = 250, L = 40, R = 16, T = 22, B = 34, pw = W - L - R, ph = H - T - B;
+  const W = o.compact ? 560 : 1100, H = o.compact ? 270 : 250, L = 40, R = 16, T = 22, B = 34, pw = W - L - R, ph = H - T - B;
   const vmax = o.max ?? (o.unit === "%" ? 100 : Math.max(...pts.map((p) => p.v), o.target || 0) * 1.2 || 1);
   const n = points.length, x = (i) => L + (n === 1 ? pw / 2 : (i * pw) / (n - 1)), y = (v) => T + ph - (Math.min(v, vmax) / vmax) * ph;
   const f = o.fmt || ((v) => `${Math.round(v * 10) / 10}${o.unit || ""}`);
@@ -367,18 +370,18 @@ function trendChart(points, o = {}) {
   return `<div class="tcwrap"><svg class="tc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.name || "Trend")}: ${pts.map((p) => `${p.label} ${f(p.v)}`).join(", ")}">
     ${good}${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" class="tc-grid"/><text x="${L - 6}" y="${y(t) + 4}" class="tc-ax" text-anchor="end">${t}${o.unit === "%" ? "" : ""}</text>`).join("")}
     ${o.target != null ? `<line x1="${L}" x2="${W - R}" y1="${y(o.target)}" y2="${y(o.target)}" class="tc-goal"/><text x="${L + 6}" y="${y(o.target) - 6}" class="tc-goaltx" text-anchor="start">goal ${o.lowerBetter ? "≤" : "≥"} ${f(o.target)}</text>` : ""}
-    ${avgPath ? `<path d="${avgPath}" class="tc-avg"/>` : ""}<path d="${line}" class="tc-line"/>
+    ${avgPath ? `<path d="${avgPath}" class="tc-avg"/>` : ""}<path d="${line}" class="tc-line" pathLength="1"/>
     ${points.map((p, i) => (i % every === 0 || i === n - 1) ? `<text x="${x(i)}" y="${H - 12}" class="tc-ax" text-anchor="middle">${esc(p.label)}</text>` : "").join("")}
     ${points.map((p, i) => p.v == null ? "" : `<g class="tc-pt"><rect x="${x(i) - Math.max(8, pw / n / 2)}" y="${T}" width="${Math.max(16, pw / n)}" height="${ph}" class="tc-hit"/>
-      <circle cx="${x(i)}" cy="${y(p.v)}" r="4.5" class="tc-dot ${p.tone || ""}"/>
+      <circle cx="${x(i)}" cy="${y(p.v)}" r="4.5" class="tc-dot ${p.tone || ""}" style="--d:${(0.25 + (i / Math.max(1, n - 1)) * 0.45).toFixed(2)}s"/>
       <g class="tc-tip"><rect x="${Math.min(W - R - 120, Math.max(L, x(i) - 60))}" y="${Math.max(2, y(p.v) - 44)}" width="120" height="34" rx="6"/>
         <text x="${Math.min(W - R - 60, Math.max(L + 60, x(i)))}" y="${Math.max(2, y(p.v) - 44) + 15}" text-anchor="middle" class="tc-tipv">${f(p.v)}</text>
         <text x="${Math.min(W - R - 60, Math.max(L + 60, x(i)))}" y="${Math.max(2, y(p.v) - 44) + 28}" text-anchor="middle" class="tc-tips">${esc(p.label)}${p.sub ? " · " + esc(p.sub) : ""}</text></g></g>`).join("")}
   </svg><div class="tc-legend"><span><i class="l1"></i>${esc(o.per || "per session")}</span>${avgPath ? `<span><i class="l2"></i>trend (3-point average)</span>` : ""}${o.target != null ? `<span><i class="l3"></i>goal</span>` : ""}</div></div>`;
 }
-function progressBars(prog, m) {
+function progressBars(prog, m, compact) {
   return trendChart(prog.map((p) => ({ label: new Date(p.s.start).toLocaleDateString([], { month: "short", day: "numeric" }), sub: `${p.s.games.length} game${p.s.games.length > 1 ? "s" : ""}`, v: p.v, tone: p.v == null ? "" : tone(m, p.v) })),
-    { unit: m.unit, target: target(m), lowerBetter: m.good === "down", name: m.name });
+    { unit: m.unit, target: target(m), lowerBetter: m.good === "down", name: m.name, compact });
 }
 function progressBarsOld(prog, m) {
   const pts = prog.filter((p) => p.v !== null);
@@ -1430,7 +1433,34 @@ function addSplitters(el) {
     sp.onkeydown = (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); set(pane.getBoundingClientRect().width + (e.key === "ArrowRight" ? 20 : -20), true); } };
   }
 }
+// sliding highlight under the active button of every segmented control (and the settings tabs);
+// remembers where it was, so it slides even when the page re-renders
+function slideSegs(el) {
+  ui._seg ||= {}; const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $$(".seg, .setnav, .gswitch", el.closest ? document : el).forEach((seg, i) => {
+    const on = seg.querySelector("button.on, button[aria-pressed=true]"); let ind = seg.querySelector(":scope > .seg-ind");
+    if (!on) { if (ind) ind.style.opacity = 0; return; }
+    if (!ind) { ind = document.createElement("span"); ind.className = "seg-ind"; seg.prepend(ind); seg.classList.add("has-ind"); }
+    const key = `${view}:${seg.className.split(" ")[0]}:${i}`, prev = ui._seg[key];
+    const r = { left: on.offsetLeft, top: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight };
+    const place = (p) => { ind.style.left = p.left + "px"; ind.style.top = p.top + "px"; ind.style.width = p.width + "px"; ind.style.height = p.height + "px"; ind.style.opacity = 1; };
+    if (prev && !reduce && (prev.left !== r.left || prev.top !== r.top)) { ind.style.transition = "none"; place(prev); void ind.offsetWidth; ind.style.transition = ""; requestAnimationFrame(() => place(r)); }
+    else place(r);
+    ui._seg[key] = r;
+  });
+}
+// numbers count up when a page opens (stat tiles and hero numbers)
+function countUp(el) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const b of $$(".stat > b, .hero-rec b", el)) {
+    const t = b.textContent.trim(), m = /^(\d+(?:\.\d+)?)(%?)$/.exec(t); if (!m) continue;
+    const end = +m[1], dec = (m[1].split(".")[1] || "").length, unit = m[2], t0 = performance.now(), dur = 520;
+    const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); b.textContent = (end * e).toFixed(dec) + unit; if (k < 1) requestAnimationFrame(step); };
+    b.textContent = (0).toFixed(dec) + unit; requestAnimationFrame(step);
+  }
+}
 function bind(el) {
+  requestAnimationFrame(() => { slideSegs(el); if (ui._countUp) { ui._countUp = false; countUp(el); } });
   addSplitters(el);
   $$("[data-go]", el).forEach((b) => b.onclick = () => go(b.dataset.go));
   $$("[data-game]", el).forEach((b) => b.onclick = () => go("games", { gameId: b.dataset.game, stock: "all", metric: null }));
@@ -1455,8 +1485,8 @@ function bind(el) {
     cfg = await api.setConfig({ focus: { key: sel.value, since: new Date().toISOString(), baseline: v, auto: false } }); render(); });
   $$("[data-focusauto]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ focus: { ...cfg.focus, auto: true, since: new Date(Date.now() - 8 * 864e5).toISOString() } }); await ensureFocus(); render(); });
   $$("[data-focusvoice]", el).forEach((c) => c.onchange = async () => { cfg = await api.setConfig({ focusVoice: c.checked }); render(); });
-  $$("[data-mumode]", el).forEach((b) => b.onclick = () => { ui.muMode = b.dataset.mumode; render(); });
-  $$("[data-player]", el).forEach((b) => b.onclick = () => { ui.player = b.dataset.player; render(); });
+  $$("[data-mumode]", el).forEach((b) => b.onclick = () => { ui.muMode = b.dataset.mumode; ui._swap = true; render(); });
+  $$("[data-player]", el).forEach((b) => b.onclick = () => { ui.player = b.dataset.player; ui._swap = true; render(); });
   $$("[data-pnote]", el).forEach((t) => { let tm = null; t.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { cfg = await api.setConfig({ playerNotes: { ...(cfg.playerNotes || {}), [t.dataset.pnote]: t.value } }); }, 600); }; });
   $$("[data-recapreview]", el).forEach((b) => b.onclick = () => { ui.opp = null; const s = sessions(games).find((x) => x.games.some((g) => Date.parse(g.startedAt) >= Date.parse(b.dataset.recapreview))); go("review", { session: s?.start, rGame: null, rEvent: null }); });
   $$("[data-aid]", el).forEach((i) => { const ev = i.type === "range" ? "oninput" : "onchange"; i[ev] = async () => { const k = i.dataset.aid; const v = i.type === "range" ? +i.value : i.value;
@@ -1479,7 +1509,8 @@ function bind(el) {
   $$("[data-setuphide]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ setupHidden: { ...(cfg.setupHidden || {}), [b.dataset.setuphide]: true } }); render(); });
   if ($(".setpage", el)) { applySettingsView(el);
     $$("[data-settab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.settab; ui.setQ = ""; $(".setsearch", el).value = "";
-      $$("[data-settab]", el).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-current", x === b ? "page" : "false"); }); applySettingsView(el); $("#content").scrollTop = 0; });
+      $$("[data-settab]", el).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-current", x === b ? "page" : "false"); }); applySettingsView(el); $("#content").scrollTop = 0;
+      const body = $(".setbody", el); body.classList.remove("swapin"); void body.offsetWidth; body.classList.add("swapin"); slideSegs(el); });
     $(".setsearch", el).oninput = (e) => { ui.setQ = e.target.value; applySettingsView(el); }; }
   $$("[data-act=issues]", el).forEach((b) => b.onclick = () => api.openExternal("https://github.com/MaxChaconM/melee-coach/issues/new"));
   $$("[data-act=checkUpdate]", el).forEach((b) => b.onclick = async () => { const o = $("#updStatus"); o.textContent = "Checking…"; const r = await api.checkUpdate();
@@ -1490,12 +1521,12 @@ function bind(el) {
     o.innerHTML = r.ok ? `<span class="good">● Connected</span> · OBS ${esc(r.version)} · replay buffer ${r.replayBuffer ? "running" : "<span class='bad'>off</span> (it's started automatically on the first save)"}` : `<span class="bad">● ${esc(r.error)}</span>`; });
   $$("[data-act=obsSave]", el).forEach((b) => b.onclick = async () => { b.disabled = true; b.textContent = "Saving…"; const r = await api.obsSaveNow(); b.textContent = r.ok ? "Saved" : "Save clip now"; b.disabled = false; if (!r.ok) alertBar(r.error); r2Refresh(); });
   $$("[data-clipfile]", el).forEach((b) => b.onclick = async () => { const url = await api.clipUrl(b.dataset.clipfile); if (!url) return alertBar("That clip file isn't there anymore."); showVideo(url, b.dataset.title || "Clip"); });
-  $$("[data-hlk]", el).forEach((b) => b.onclick = () => { ui.hlKind = b.dataset.hlk; render(); });
-  $$("[data-hlp]", el).forEach((b) => b.onclick = () => { ui.hlPeriod = b.dataset.hlp; render(); });
+  $$("[data-hlk]", el).forEach((b) => b.onclick = () => { ui.hlKind = b.dataset.hlk; ui._swap = true; render(); });
+  $$("[data-hlp]", el).forEach((b) => b.onclick = () => { ui.hlPeriod = b.dataset.hlp; ui._swap = true; render(); });
   $$("[data-hlmore]", el).forEach((b) => b.onclick = () => { ui.hlMore[b.dataset.hlmore] = !ui.hlMore[b.dataset.hlmore]; const y = $("#content").scrollTop; render(); $("#content").scrollTop = y; });
   $$("[data-hlgame]", el).forEach((b) => b.onclick = () => { const gid = b.dataset.hlgame; const s = sessions(games).find((x) => x.games.some((y) => y.id === gid)); ui.opp = null; go("review", { session: s?.start, rGame: gid, rEvent: null }); });
-  $$("[data-opp]", el).forEach((sel) => sel.onchange = () => { ui.opp = sel.value || null; ui.session = null; ui.rGame = null; ui.rEvent = null; ui.gameId = null; render(); });
-  $$("[data-mu]", el).forEach((b) => b.onclick = () => { go("matchups", { mu: b.dataset.mu }); });
+  $$("[data-opp]", el).forEach((sel) => sel.onchange = () => { ui.opp = sel.value || null; ui.session = null; ui.rGame = null; ui.rEvent = null; ui.gameId = null; ui._swap = true; render(); });
+  $$("[data-mu]", el).forEach((b) => b.onclick = () => { go("matchups", { mu: b.dataset.mu, _swap: view === "matchups" }); });
   $$("[data-hl]", el).forEach((b) => b.onclick = () => { const [gid, f] = b.dataset.hl.split("|"); const s = sessions(byOpp(games)).find((x) => x.games.some((y) => y.id === gid));
     go("review", { session: s?.start, rGame: gid, rEvent: `good|${f}` }); });
   $$("[data-evt]", el).forEach((b) => b.onclick = () => { ui.evOn[b.dataset.evt] = !ui.evOn[b.dataset.evt]; render(); });
@@ -1505,9 +1536,9 @@ function bind(el) {
   $$("[data-prog]", el).forEach((b) => b.onclick = () => {
     ui.progMetric = b.dataset.prog; const box = $("#progChart", el); if (!box) return render();
     const m = metric(ui.progMetric), n = +(box.dataset.n || 8);
-    box.innerHTML = progressBars(sessions(games).slice(-n).map((s) => ({ s, v: metricVals(aggSummaries(s.games))[m.key] })), m);
+    box.innerHTML = progressBars(sessions(games).slice(-n).map((s) => ({ s, v: metricVals(aggSummaries(s.games))[m.key] })), m, !!box.dataset.compact);
     $$("[data-prog]", el).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
-    const t = $("#progTitle", el); if (t) t.textContent = m.name; });
+    const t = $("#progTitle", el); if (t) t.textContent = m.name; slideSegs(el); });
   $$("[data-stock]", el).forEach((b) => b.onclick = () => { ui.stock = b.dataset.stock === "all" ? "all" : +b.dataset.stock; render(); });
   $$("[data-tab]", el).forEach((b) => b.onclick = () => { ui.tab = b.dataset.tab; ui.metric = null; render(); });
   $$("[data-metric]", el).forEach((b) => b.onclick = () => { ui.metric = b.dataset.metric; render(); });

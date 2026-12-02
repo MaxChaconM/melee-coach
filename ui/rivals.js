@@ -305,12 +305,12 @@ function renderR2Matchups() {
 }
 function bindR2(el) {
   loadR2Hero(); loadR2Clip();
-  $$("[data-r2rev]", el).forEach((b) => b.onclick = () => { ui.r2rev = b.dataset.r2rev; render(); });
+  $$("[data-r2rev]", el).forEach((b) => b.onclick = () => { ui.r2rev = b.dataset.r2rev; ui._swap = true; render(); });
   $$("[data-r2game]", el).forEach((b) => b.onclick = () => { ui.r2game = b.dataset.r2game; const y = $(".glist .rows", el)?.scrollTop; render(); const n = $(".glist .rows"); if (n && y != null) n.scrollTop = y; });
   $$("[data-r2mon]", el).forEach((b) => b.onclick = () => { const m = b.dataset.r2mon; ui.r2mon.has(m) ? ui.r2mon.delete(m) : ui.r2mon.add(m); const y = $(".glist .rows", el)?.scrollTop; render(); const n = $(".glist .rows"); if (n && y != null) n.scrollTop = y; });
   $$("[data-r2mugo]", el).forEach((b) => b.onclick = () => { ui.r2mu = b.dataset.r2mugo; go("matchups"); });
   $$("[data-r2pick]", el).forEach((b) => b.onclick = async () => { const c = await api.pickArt(b.dataset.r2pick); if (c) { cfg = c; render(); } });
-  $$("[data-r2mu]", el).forEach((b) => b.onclick = () => { ui.r2mu = b.dataset.r2mu; render(); });
+  $$("[data-r2mu]", el).forEach((b) => b.onclick = () => { ui.r2mu = b.dataset.r2mu; ui._swap = true; render(); });
   $$("[data-r2hide]", el).forEach((b) => b.onclick = async () => { await api.r2Hide(b.dataset.r2hide); r2Refresh(); });
   $$("[data-r2note]", el).forEach((t) => { let tm = null; t.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { cfg = await api.setConfig({ r2Notes: { ...(cfg.r2Notes || {}), [t.dataset.r2note]: t.value } }); }, 600); }; });
 }

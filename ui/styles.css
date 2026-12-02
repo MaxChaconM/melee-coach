@@ -914,3 +914,37 @@ body.theme-rivals { --muted: #a9aed8; --soft: #d3d7f3; }
 @keyframes skel { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .fillin > * { animation: pageIn .18s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .card.skel::after, .fillin > * { animation: none; } }
+
+/* ---------- premium motion (both games; off with reduced motion) ---------- */
+/* chart: line draws in, points pop in one after another */
+.tc-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tcDraw .7s cubic-bezier(.4,0,.2,1) .05s forwards; }
+.tc-avg { animation: tcFade .5s ease .45s both; }
+.tc-dot { transform-box: fill-box; transform-origin: center; animation: tcPop .35s cubic-bezier(.3,1.6,.5,1) var(--d, .3s) both; }
+.tc-good, .tc-goal, .tc-goaltx { animation: tcFade .4s ease both; }
+@keyframes tcDraw { to { stroke-dashoffset: 0; } }
+@keyframes tcFade { from { opacity: 0; } }
+@keyframes tcPop { from { transform: scale(0); opacity: 0; } }
+/* same-page swaps (filters, tabs, picking an opponent): quick soft fade instead of a snap */
+#content.swap .page > *:not(.pagehead):not(.hltools), #content.swap .gdetail .page > *, #content.swap .mdetail > * { animation: swapIn .2s ease-out both; }
+.setbody.swapin > section:not([hidden]) { animation: swapIn .22s ease-out both; }
+@keyframes swapIn { from { opacity: 0; transform: translateY(4px); } }
+/* sliding highlight for segmented controls, the game switch and settings tabs */
+.has-ind { position: relative; }
+.seg-ind { position: absolute; z-index: 0; border-radius: 8px; pointer-events: none; opacity: 0; background: var(--acc, var(--teal));
+  transition: left .28s cubic-bezier(.4,0,.2,1), top .28s cubic-bezier(.4,0,.2,1), width .28s cubic-bezier(.4,0,.2,1), height .28s cubic-bezier(.4,0,.2,1), opacity .2s; }
+.has-ind > button { position: relative; z-index: 1; background: transparent !important; transition: color .2s; }
+.seg.has-ind > button.on { color: #1b0f00; }
+body.theme-rivals .seg.has-ind > button.on { color: #fff; }
+body.theme-rivals .seg-ind { background: linear-gradient(90deg, var(--acc2), #b14dff); border-radius: 4px; }
+.setnav.has-ind .seg-ind { background: color-mix(in srgb, var(--acc, var(--teal)) 18%, transparent); box-shadow: inset 3px 0 0 var(--acc, var(--teal)); border-radius: 10px; }
+.setnav.has-ind > button.on { box-shadow: none; }
+.gswitch.has-ind .seg-ind { border-radius: 6px; background: linear-gradient(180deg, #ffd25a, var(--acc2, #f07a10)); }
+body.theme-rivals .gswitch.has-ind .seg-ind { background: linear-gradient(90deg, var(--acc2), #b14dff); }
+.gswitch.has-ind > button[aria-pressed="true"] { color: #1b0f00; } body.theme-rivals .gswitch.has-ind > button[aria-pressed="true"] { color: #fff; }
+/* small touches */
+.btn { transition: filter .15s, transform .12s, background .15s, border-color .15s; } .btn:active { transform: scale(.97); }
+.grow, .murow, .hlitem, .hero-card { transition: transform .15s, border-color .15s, background .15s, box-shadow .15s; }
+.hlitem:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.25); }
+@media (prefers-reduced-motion: reduce) {
+  .tc-line { stroke-dasharray: none; animation: none; } .tc-avg, .tc-dot, .tc-good, .tc-goal, .tc-goaltx { animation: none; }
+  #content.swap * , .setbody.swapin > section { animation: none !important; } .seg-ind { transition: none; } .hlitem:hover { transform: none; } }
