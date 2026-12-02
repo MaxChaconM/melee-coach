@@ -114,7 +114,8 @@ const ui = { gameId: null, stock: "all", tab: "improve", metric: null, open: {},
 const cache = new Map();
 async function loadGame(id) { if (!cache.has(id)) cache.set(id, await api.game(id)); return cache.get(id); }
 
-async function refresh() { games = await api.games(); render(); updateStatusBar(); }
+async function refresh() { games = await api.games(); render(); updateStatusBar();
+  if (games[0] && !cache.has(games[0].id)) setTimeout(() => loadGame(games[0].id).catch(() => {}), 400); } // so the Games tab opens instantly
 function go(v, opts = {}) { view = v; Object.assign(ui, opts); $$(".rail button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); render(); $("#content").scrollTop = 0; }
 $$(".rail button").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
 
@@ -399,7 +400,8 @@ async function renderGames(el) {
   const pool = byOpp(games);
   if (!pool.length) { ui.opp = null; return renderGames(el); }
   if (!ui.gameId || !pool.some((g) => g.id === ui.gameId)) ui.gameId = pool[0].id;
-  const g = await loadGame(ui.gameId);
+  // draw right away: use the full analysis if it's already loaded, otherwise a same-size placeholder that's filled in place
+  const want = ui.gameId, full = cache.get(want); const g = full || pool.find((x) => x.id === want);
   const r = record(pool.filter((x) => x.complete !== false));
   el.innerHTML = `<div class="games-layout">
     <aside class="glist"><div class="head"><b>Games</b><span class="sub" style="margin-left:auto">${r.w}W – ${r.l}L</span></div>
@@ -430,9 +432,15 @@ async function renderGames(el) {
             ${mo ? l.map(row).join("") : ""}`; }).join("");
       })()}
       </div></aside>
-    <div class="gdetail"><div class="page">${liveStrip()}${gameDetail(g)}</div></div></div>`;
+    <div class="gdetail"><div class="page">${liveStrip()}${full ? gameDetail(full) : detailSkeleton()}</div></div></div>`;
   bind(el);
+  $$(".grow[data-game]", el).forEach((b) => b.addEventListener("pointerenter", () => { if (!cache.has(b.dataset.game)) loadGame(b.dataset.game).catch(() => {}); }, { once: true }));
   const sel = $(".grow.sel", el); if (sel && !ui._scrolled) { sel.scrollIntoView({ block: "nearest" }); }
+  if (!full) { const gFull = await loadGame(want); if (view !== "games" || ui.gameId !== want || !el.isConnected) return;
+    const pg = $(".gdetail .page", el); if (!pg) return; pg.innerHTML = `${liveStrip()}${gameDetail(gFull)}`; pg.classList.add("fillin"); bind(el); }
+}
+function detailSkeleton() {
+  return `<section class="card skel" style="height:118px"></section><section class="card skel" style="height:330px"></section><section class="card skel" style="height:220px"></section>`;
 }
 
 function gameDetail(g) {

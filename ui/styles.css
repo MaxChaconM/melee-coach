@@ -907,3 +907,10 @@ body.theme-rivals { --muted: #a9aed8; --soft: #d3d7f3; }
 .tc-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--muted); }
 .tc-legend i { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--acc, var(--teal)); vertical-align: middle; margin-right: 6px; }
 .tc-legend i.l2 { border-top: 2px dashed var(--soft); opacity: .7; } .tc-legend i.l3 { border-top: 1.5px dotted var(--teal); }
+
+/* loading placeholders (same size as what they stand in for, so nothing jumps) */
+.card.skel { position: relative; overflow: hidden; }
+.card.skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.05) 50%, transparent 70%); animation: skel 1.1s linear infinite; }
+@keyframes skel { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.fillin > * { animation: pageIn .18s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .card.skel::after, .fillin > * { animation: none; } }
