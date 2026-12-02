@@ -823,3 +823,87 @@ body.theme-melee .stat label { padding-right: 0; }
 .recaprow { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
 .r2recap .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container content (max-width: 760px) { .r2recap .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- highlights (Melee + Rivals) ---------- */
+.pagehead { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.pagehead h1 { margin: 0; font-size: 22px; }
+.hltools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hltools .evchips { margin: 0; }
+.hlbest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.hlgrid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.hlitem { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 12px 18px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; min-width: 0; }
+.hlitem::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--k); }
+.hlitem.big { padding: 16px 18px 16px 22px; gap: 8px; background: linear-gradient(135deg, color-mix(in srgb, var(--k) 16%, transparent), var(--panel) 60%); border-color: color-mix(in srgb, var(--k) 45%, var(--line)); }
+.hlitem.big::before { width: 5px; }
+.hlitem.big .hlt { font-size: 18px; }
+.hlitem .hlt { font-size: 15px; line-height: 1.25; }
+.hlitem p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hlitem.big p { white-space: normal; }
+.hlmeta { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.hlkind { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--k); }
+.hlitem .hlfoot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px; min-width: 0; }
+.hlitem .hlfoot .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hlmore { margin-top: 8px; }
+.hlhead { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 10px; }
+.hlhead b { font-size: 15px; }
+body.theme-rivals .hlitem { border-radius: 4px; }
+@container content (max-width: 900px) { .hlbest { grid-template-columns: 1fr; } }
+
+/* ---------- settings: tabs + search ---------- */
+.setsearch { width: min(320px, 100%); padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--text); font: inherit; }
+.setwrap { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: start; }
+.setnav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; }
+.setnav button { text-align: left; padding: 9px 12px; border-radius: 10px; border: 0; background: none; color: var(--soft); font: 600 14px system-ui, sans-serif; }
+.setnav button:hover { background: var(--panel2); color: var(--text); }
+.setnav button.on { background: color-mix(in srgb, var(--acc, var(--teal)) 18%, transparent); color: var(--text); box-shadow: inset 3px 0 0 var(--acc, var(--teal)); }
+.setnav button.dim { opacity: .5; }
+.setbody { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@container content (max-width: 820px) { .setwrap { grid-template-columns: 1fr; } .setnav { position: static; flex-direction: row; flex-wrap: wrap; } }
+
+/* ---------- home: next step + setup checklist ---------- */
+.nextstep { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--acc, var(--teal)) 55%, var(--line));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--acc, var(--teal)) 20%, transparent), var(--panel) 55%); }
+.ns-icon { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: var(--acc, var(--teal)); color: #1b0f00; }
+.ns-title { display: block; font-size: 17px; margin: 2px 0; }
+body.theme-rivals .nextstep { border-radius: 4px; } body.theme-rivals .ns-icon { color: #fff; background: linear-gradient(135deg, var(--acc2), var(--acc)); }
+.setupbar { height: 6px; border-radius: 3px; background: var(--panel2); margin: 12px 0 6px; overflow: hidden; } .setupbar i { display: block; height: 100%; background: var(--acc, var(--teal)); }
+.setuplist { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; }
+.setuplist li { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--line); }
+.setuplist li:first-child { border-top: 0; }
+.setuplist li > span:nth-child(2) { display: flex; flex-direction: column; min-width: 0; }
+.setuplist .chk { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.setuplist li.ok .chk { background: var(--teal); border-color: var(--teal); color: #04201b; }
+.setuplist li.ok b { color: var(--soft); font-weight: 500; }
+.minibtn { margin-left: 6px; } .minibtn.on { color: var(--acc, var(--teal)); background: rgba(255,255,255,.08); }
+
+/* ---------- readability pass (both themes) ---------- */
+/* the HUD style is for page titles and big numbers; card titles and small labels use the plain UI font */
+body.theme-melee .card h2, body.theme-rivals .card h2 { font-family: "Segoe UI", system-ui, sans-serif; font-style: normal; font-weight: 700; text-transform: none; letter-spacing: 0; font-size: 16px; text-shadow: none; }
+body.theme-melee .stat label, body.theme-rivals .stat label { font: 600 11.5px "Segoe UI", system-ui, sans-serif; font-style: normal; letter-spacing: .3px; text-transform: none; color: var(--soft); opacity: 1; }
+body.theme-melee .eyebrow, body.theme-rivals .eyebrow { color: var(--soft); }
+/* more contrast for secondary text */
+body.theme-melee { --muted: #a4add8; --soft: #d0d6f5; }
+body.theme-rivals { --muted: #a9aed8; --soft: #d3d7f3; }
+.sub { line-height: 1.45; }
+/* never color alone: W/L badges carry the letter; records keep their numbers; add a shape to good/bad dots */
+.res.w::before { content: "▲ "; font-size: 8px; vertical-align: 1px; } .res.l::before { content: "▼ "; font-size: 8px; vertical-align: 1px; }
+
+/* ---------- trend chart ---------- */
+.tcwrap { margin-top: 12px; }
+.tc { width: 100%; height: auto; display: block; overflow: visible; }
+.tc-grid { stroke: var(--line); stroke-width: 1; }
+.tc-ax { fill: var(--muted); font-size: 11px; font-family: "Segoe UI", system-ui, sans-serif; }
+.tc-good { fill: color-mix(in srgb, var(--teal) 7%, transparent); }
+.tc-goal { stroke: var(--teal); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.tc-goaltx { fill: var(--teal); font-size: 11px; font-weight: 600; font-family: "Segoe UI", system-ui, sans-serif; }
+.tc-line { fill: none; stroke: var(--acc, var(--teal)); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.tc-avg { fill: none; stroke: var(--soft); stroke-width: 2; stroke-dasharray: 7 6; opacity: .65; }
+.tc-dot { fill: var(--acc, var(--teal)); stroke: var(--bg, #0a1045); stroke-width: 2; }
+.tc-dot.good { fill: var(--teal); } .tc-dot.bad { fill: var(--red); } .tc-dot.mid { fill: var(--yellow); }
+.tc-hit { fill: transparent; }
+.tc-tip { opacity: 0; pointer-events: none; transition: opacity .1s; } .tc-tip rect { fill: #05071a; stroke: var(--line); }
+.tc-tipv { fill: #fff; font: 700 13px "Segoe UI", system-ui, sans-serif; } .tc-tips { fill: var(--muted); font: 11px "Segoe UI", system-ui, sans-serif; }
+.tc-pt:hover .tc-tip { opacity: 1; } .tc-pt:hover .tc-dot { r: 6.5; }
+.tc-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.tc-legend i { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--acc, var(--teal)); vertical-align: middle; margin-right: 6px; }
+.tc-legend i.l2 { border-top: 2px dashed var(--soft); opacity: .7; } .tc-legend i.l3 { border-top: 1.5px dotted var(--teal); }

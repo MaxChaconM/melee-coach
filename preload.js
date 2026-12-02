@@ -12,6 +12,10 @@ contextBridge.exposeInMainWorld("coach", {
   pickSound: (k) => ipcRenderer.invoke("pickSound", k),
   clearSound: (k) => ipcRenderer.invoke("clearSound", k),
   readSound: (k) => ipcRenderer.invoke("readSound", k),
+  miniToggle: (on) => ipcRenderer.invoke("miniToggle", on),
+  miniPush: (d) => ipcRenderer.send("miniPush", d),
+  miniReady: () => ipcRenderer.send("miniReady"),
+  showMain: () => ipcRenderer.send("showMain"),
   saveReport: (r) => ipcRenderer.invoke("saveReport", r),
   pickIso: () => ipcRenderer.invoke("pickIso"),
   pickArt: (char) => ipcRenderer.invoke("pickArt", char),
@@ -38,7 +42,7 @@ contextBridge.exposeInMainWorld("coach", {
   pendingUpdate: () => ipcRenderer.invoke("pendingUpdate"),
   justUpdated: () => ipcRenderer.invoke("justUpdated"),
   on: (channel, fn) => {
-    const ok = ["status", "live", "gameStart", "gameEnd", "games", "import", "cue", "say", "config", "clip", "update", "r2", "recap", "goto", "obs"];
+    const ok = ["status", "live", "gameStart", "gameEnd", "games", "import", "cue", "say", "config", "clip", "update", "r2", "recap", "goto", "obs", "mini", "miniState"];
     if (ok.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },
 });

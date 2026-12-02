@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,9 +71,13 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Report a problem (Settings → Help & feedback): saves one text file with your note and the app's logs to send, with passwords and notes left out",
-    "Opponent scouting: when an online Melee game starts against someone you've played, see your record, their habits and your notes (card + Windows notification, optional voice)",
-    "Rivals 2 session recap: a summary card on Rivals Home and a notification 10 minutes after a session of 3+ games"
+    "Highlights redesigned: Best plays up top, This week / This month / All time, colour-coded kinds, repeats merged, Show more per day (Melee and Rivals 2)",
+    "Settings has tabs (General, Aids, Replays & clips, Goals, Rivals 2, Help) and a search box",
+    "Home: one clear Next step, plus a setup checklist until everything is ready (Melee and Rivals 2)",
+    "Compact view: a small always-on-top window with your live numbers and the scouting read (title-bar button or tray; can open automatically)",
+    "Rivals 2 Games uses the same list + detail layout as Melee",
+    "Progress charts: hover for values, a trend line and the goal zone (Melee and Rivals 2)",
+    "Easier to read: plain card titles and labels, more contrast, W/L marked with arrows as well as colour"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

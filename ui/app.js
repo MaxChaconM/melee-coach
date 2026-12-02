@@ -248,6 +248,34 @@ async function loadHeroArt() {
   const pk = $("[data-artpick]", box); if (pk) pk.onclick = pick;
   const cl = $("[data-artclear]", box); if (cl) cl.onclick = async () => { cfg = await api.clearArt(ch); loadHeroArt(); };
 }
+// ---------------------------------------------------------------- setup checklist + next step (Melee and Rivals)
+function setupCard(items, game) {
+  if ((cfg.setupHidden || {})[game] || items.every((i) => i.ok)) return "";
+  const done = items.filter((i) => i.ok).length;
+  return `<section class="card setupcard"><div class="card-head"><div><div class="eyebrow">Get set up · ${done} of ${items.length} done</div><h2 style="margin:2px 0 0">A few things to finish</h2></div>
+      <button class="linkbtn end" data-setuphide="${game}">Hide</button></div>
+    <div class="setupbar"><i style="width:${(100 * done) / items.length}%"></i></div>
+    <ul class="setuplist">${items.map((i) => `<li class="${i.ok ? "ok" : ""}"><span class="chk" aria-hidden="true">${i.ok ? "✓" : ""}</span><span><b>${esc(i.label)}</b>${i.ok ? "" : `<span class="sub">${esc(i.why)}</span>`}</span>
+      ${i.ok ? `<span class="sub end">${esc(i.done || "Done")}</span>` : `<button class="btn end" ${i.attr || `data-gotab="${i.tab}"`}>${esc(i.action)}</button>`}</li>`).join("")}</ul></section>`;
+}
+function nextStepCard(n) {
+  if (!n) return "";
+  return `<section class="nextstep"><div class="ns-icon" aria-hidden="true">${n.icon || "▶"}</div><div style="min-width:0;flex:1"><div class="eyebrow">Next step</div><b class="ns-title">${esc(n.title)}</b>${n.why ? `<div class="sub">${esc(n.why)}</div>` : ""}</div>
+    <button class="btn primary" ${n.attr}>${esc(n.action)} →</button></section>`;
+}
+function meleeSetup() {
+  return [
+    { ok: games.length > 0, label: "Replays found", done: `${games.length} games`, why: "Point Melee Coach at your Slippi or Melee Unlocked replay folder.", action: "Add folder", tab: "replays" },
+    { ok: !!cfg.connectCode, label: "Connect code", done: cfg.connectCode, why: "So the coach knows which player is you in online games.", action: "Add code", tab: "general" },
+    { ok: ui.clipOk !== false, label: "Clip recording", done: "Slippi playback found", why: "Needed to watch your mistakes and highlights as video.", action: "Fix", tab: "replays" },
+  ];
+}
+function meleeNextStep(moments, last) {
+  if (moments.length) { const m = moments[0];
+    return { icon: "▶", title: `Review last session: ${moments.length} punished mistake${moments.length === 1 ? "" : "s"}`, why: `Start with the worst: ${m.title.toLowerCase()} vs ${m.opp}.`, action: "Start review", attr: `data-moment="${esc(m.gameId)}|${m.frame}|${m.type}"` }; }
+  if (cfg.focus) { const f = metric(cfg.focus.key); return { icon: "◎", title: `Practice this week's focus: ${f.name.toLowerCase()}`, why: f.drill || "Play a few games vs a CPU with the timing cues on.", action: "Open training plan", attr: `data-go="progress"` }; }
+  return { icon: "▶", title: "Play a session with Melee Coach open", why: "You'll get live dings and a review of what to fix after.", action: "Open Aids", attr: `data-gotab="aids"` };
+}
 function renderHome() {
   if (!games.length) return `<div class="page">${liveStrip()}<div class="card empty">
     <h2 style="color:var(--text);margin-bottom:6px">No games yet</h2>
@@ -270,6 +298,8 @@ function renderHome() {
     : fm?.why || "";
   return `<div class="page">${liveStrip()}
     ${homeHero()}
+    ${setupCard(meleeSetup(), "melee")}
+    ${nextStepCard(meleeNextStep(moments, last))}
     ${recapCard()}
 
     <div class="grid2">
@@ -298,13 +328,6 @@ function renderHome() {
           <span class="t">${esc(m.title)}</span><p>${esc(m.detail)}</p><span class="sub">vs ${esc(m.opp)} · ${esc(m.stage)}</span></button>`).join("")}</div>`
         : '<div class="sub" style="margin-top:12px">Nothing punished to review — clean session.</div>'}
     </section>
-    ${(() => { const hs = lg.flatMap((g) => (g.highlights || []).map((h) => ({ ...h, g }))).sort((a, b) => b.score - a.score).slice(0, 3);
-      return hs.length ? `<section class="card"><div class="card-head"><h2>Highlights</h2><span class="sub">what you did well last session</span>
-        <button class="linkbtn end" data-go="highlights">All highlights →</button></div>
-        <div class="grid3" style="margin-top:14px">${hs.map((h) => `<button class="moment good" data-hl="${esc(h.g.id)}|${h.frame}">
-          <span style="display:flex;justify-content:space-between;align-items:center"><span class="tag good">${esc(hlTag(h))}</span><span class="sub">${ftime(h.frame)}</span></span>
-          <span class="t">${esc(h.title)}</span><p>${esc(h.detail)}</p><span class="sub">vs ${esc(h.g.oppChar)} · ${esc(h.g.stage)}</span></button>`).join("")}</div></section>` : ""; })()}
-
     <div class="grid2">
       <section class="card"><div class="card-head"><h2>Progress</h2><span class="sub">by session</span>
         <div class="seg end">${["lc", "tech", "opk"].map((k) => `<button class="${ui.progMetric === k ? "on" : ""}" data-prog="${k}">${{ lc: "L-cancel", tech: "Techs", opk: "Openings/kill" }[k]}</button>`).join("")}</div></div>
@@ -325,7 +348,38 @@ function renderHome() {
     </section>
   </div>`;
 }
+// Shared trend chart (Melee + Rivals): line per point, dashed 3-point moving average, goal line with the good zone shaded,
+// hover a point for its value. points: [{ label, sub, v, tone }], opts: { unit, target, lowerBetter, max, name, fmt }
+function trendChart(points, o = {}) {
+  const pts = points.filter((p) => p.v != null); if (pts.length < 1) return '<div class="sub" style="margin-top:14px">Not enough data yet.</div>';
+  const W = 1100, H = 250, L = 40, R = 16, T = 22, B = 34, pw = W - L - R, ph = H - T - B;
+  const vmax = o.max ?? (o.unit === "%" ? 100 : Math.max(...pts.map((p) => p.v), o.target || 0) * 1.2 || 1);
+  const n = points.length, x = (i) => L + (n === 1 ? pw / 2 : (i * pw) / (n - 1)), y = (v) => T + ph - (Math.min(v, vmax) / vmax) * ph;
+  const f = o.fmt || ((v) => `${Math.round(v * 10) / 10}${o.unit || ""}`);
+  const idx = points.map((p, i) => (p.v == null ? null : i)).filter((i) => i != null);
+  const line = idx.map((i, k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(points[i].v).toFixed(1)}`).join(" ");
+  const avg = idx.map((i, k) => { const w = idx.slice(Math.max(0, k - 2), k + 1).map((j) => points[j].v); return [i, w.reduce((a, b) => a + b, 0) / w.length]; });
+  const avgPath = avg.length > 2 ? avg.map(([i, v], k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ") : "";
+  const ticks = o.unit === "%" ? [0, 25, 50, 75, 100] : [0, vmax / 2, vmax].map((v) => Math.round(v * 10) / 10);
+  const every = Math.ceil(n / 8);
+  const good = o.target == null ? "" : o.lowerBetter ? `<rect x="${L}" y="${y(o.target)}" width="${pw}" height="${T + ph - y(o.target)}" class="tc-good"/>` : `<rect x="${L}" y="${T}" width="${pw}" height="${y(o.target) - T}" class="tc-good"/>`;
+  return `<div class="tcwrap"><svg class="tc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.name || "Trend")}: ${pts.map((p) => `${p.label} ${f(p.v)}`).join(", ")}">
+    ${good}${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" class="tc-grid"/><text x="${L - 6}" y="${y(t) + 4}" class="tc-ax" text-anchor="end">${t}${o.unit === "%" ? "" : ""}</text>`).join("")}
+    ${o.target != null ? `<line x1="${L}" x2="${W - R}" y1="${y(o.target)}" y2="${y(o.target)}" class="tc-goal"/><text x="${L + 6}" y="${y(o.target) - 6}" class="tc-goaltx" text-anchor="start">goal ${o.lowerBetter ? "≤" : "≥"} ${f(o.target)}</text>` : ""}
+    ${avgPath ? `<path d="${avgPath}" class="tc-avg"/>` : ""}<path d="${line}" class="tc-line"/>
+    ${points.map((p, i) => (i % every === 0 || i === n - 1) ? `<text x="${x(i)}" y="${H - 12}" class="tc-ax" text-anchor="middle">${esc(p.label)}</text>` : "").join("")}
+    ${points.map((p, i) => p.v == null ? "" : `<g class="tc-pt"><rect x="${x(i) - Math.max(8, pw / n / 2)}" y="${T}" width="${Math.max(16, pw / n)}" height="${ph}" class="tc-hit"/>
+      <circle cx="${x(i)}" cy="${y(p.v)}" r="4.5" class="tc-dot ${p.tone || ""}"/>
+      <g class="tc-tip"><rect x="${Math.min(W - R - 120, Math.max(L, x(i) - 60))}" y="${Math.max(2, y(p.v) - 44)}" width="120" height="34" rx="6"/>
+        <text x="${Math.min(W - R - 60, Math.max(L + 60, x(i)))}" y="${Math.max(2, y(p.v) - 44) + 15}" text-anchor="middle" class="tc-tipv">${f(p.v)}</text>
+        <text x="${Math.min(W - R - 60, Math.max(L + 60, x(i)))}" y="${Math.max(2, y(p.v) - 44) + 28}" text-anchor="middle" class="tc-tips">${esc(p.label)}${p.sub ? " · " + esc(p.sub) : ""}</text></g></g>`).join("")}
+  </svg><div class="tc-legend"><span><i class="l1"></i>${esc(o.per || "per session")}</span>${avgPath ? `<span><i class="l2"></i>trend (3-point average)</span>` : ""}${o.target != null ? `<span><i class="l3"></i>goal</span>` : ""}</div></div>`;
+}
 function progressBars(prog, m) {
+  return trendChart(prog.map((p) => ({ label: new Date(p.s.start).toLocaleDateString([], { month: "short", day: "numeric" }), sub: `${p.s.games.length} game${p.s.games.length > 1 ? "s" : ""}`, v: p.v, tone: p.v == null ? "" : tone(m, p.v) })),
+    { unit: m.unit, target: target(m), lowerBetter: m.good === "down", name: m.name });
+}
+function progressBarsOld(prog, m) {
   const pts = prog.filter((p) => p.v !== null);
   if (!pts.length) return '<div class="sub" style="margin-top:14px">Not enough data yet.</div>';
   const max = m.unit === "%" ? 100 : Math.max(...pts.map((p) => p.v), target(m)) * 1.15;
@@ -947,26 +1001,54 @@ function tryInstead(m) {
 const HL_KINDS = [["all", "All"], ["kill", "Kills"], ["combo", "Combos"], ["exec", "Execution"], ["clutch", "Comebacks & 4-stocks"]];
 const hlKind = (h) => (h.kind === "string" ? (h.killed ? "kill" : "combo") : h.kind === "comeback" || h.kind === "4stock" ? "clutch" : "exec");
 const hlWatchable = (h) => !!h.end || h.kind === "comeback";
+// Highlights: best plays up top, then day by day (top 6 each, more on request). Same layout for Rivals 2.
+const HL_PERIODS = [["week", "This week", 7], ["month", "This month", 31], ["all", "All time", 0]];
+const HL_COLOR = { kill: "var(--red)", combo: "var(--yellow)", exec: "var(--teal)", clutch: "#b98cff" };
+// collapse repeats from one game (e.g. "Teched everything on stock 1/2/3") into a single card
+function mergeHl(list) {
+  const out = [], seen = new Map();
+  for (const h of list) {
+    const k = h.kind === "tech" || /^Teched everything/.test(h.title || "") ? `${h.g.id}|tech` : h.kind === "lcancel" ? `${h.g.id}|lc` : null;
+    if (!k) { out.push(h); continue; }
+    const m = seen.get(k); if (!m) { const c = { ...h, merged: 1 }; seen.set(k, c); out.push(c); continue; }
+    m.merged++; m.score = Math.max(m.score, h.score);
+    const n = (d) => (String(d || "").match(/(\d+) for (\d+)/) || []).slice(1).map(Number);
+    const [a1, b1] = n(m.detail), [a2, b2] = n(h.detail); if (b1 && b2) m.detail = `${a1 + a2} for ${b1 + b2}`;
+    m.title = m.title.replace(/ on stock \d+$/, "") + ` (${m.merged} stocks)`;
+  }
+  return out;
+}
+function hlItem(h, big) {
+  const k = hlKind(h), watch = hlWatchable(h);
+  return `<article class="hlitem ${big ? "big" : ""}" style="--k:${HL_COLOR[k] || "var(--teal)"}">
+    <div class="hlmeta"><span class="hlkind">${esc(hlTag(h))}</span><span class="hlclip" data-hlclip="${esc(h.g.id)}|${h.frame}" hidden>● clip ready</span><span class="sub end">${big ? day(h.g.startedAt) + " · " : ""}${clock(h.g.startedAt)}</span></div>
+    <b class="hlt">${esc(h.title)}</b>${h.detail ? `<p class="sub">${esc(h.detail)}</p>` : ""}
+    <div class="hlfoot">${chip(h.g.oppChar, 22)}<span class="sub">vs ${esc(h.g.oppChar)} · ${esc(h.g.stage)}${watch ? ` · ${ftime(h.frame)}` : ""}</span>
+      ${watch ? `<button class="btn primary end" data-hl="${esc(h.g.id)}|${h.frame}">▶ Watch</button>` : `<button class="btn end" data-hlgame="${esc(h.g.id)}">Open match</button>`}</div></article>`;
+}
+function hlToolbar(counts, kinds) {
+  return `<div class="hltools">
+    <div class="evchips" role="group" aria-label="Kind">${kinds.map(([k, l]) => `<button class="evchip ${ui.hlKind === k ? "on" : ""}" data-hlk="${k}" aria-pressed="${ui.hlKind === k}">${k !== "all" ? `<i style="background:${HL_COLOR[k] || "var(--teal)"}"></i>` : ""}${l}<b>${counts[k] ?? 0}</b></button>`).join("")}</div>
+    <div class="seg end" role="group" aria-label="Period">${HL_PERIODS.map(([k, l]) => `<button class="${ui.hlPeriod === k ? "on" : ""}" data-hlp="${k}" aria-pressed="${ui.hlPeriod === k}">${l}</button>`).join("")}</div></div>`;
+}
 function renderHighlights() {
-  ui.hlKind ||= "all";
-  const all = byOpp(games).flatMap((g) => (g.highlights || []).map((h) => ({ ...h, g })));
+  ui.hlKind ||= "all"; ui.hlPeriod ||= "month"; ui.hlMore ||= {};
+  const days = HL_PERIODS.find((p) => p[0] === ui.hlPeriod)[2], since = days ? Date.now() - days * 864e5 : 0;
+  const all = mergeHl(byOpp(games).filter((g) => Date.parse(g.startedAt) >= since).flatMap((g) => (g.highlights || []).map((h) => ({ ...h, g })))
+    .sort((a, b) => b.g.startedAt.localeCompare(a.g.startedAt) || b.score - a.score));
   const counts = Object.fromEntries(HL_KINDS.map(([k]) => [k, k === "all" ? all.length : all.filter((h) => hlKind(h) === k).length]));
-  const list = all.filter((h) => ui.hlKind === "all" || hlKind(h) === ui.hlKind)
-    .sort((a, b) => b.g.startedAt.localeCompare(a.g.startedAt) || b.score - a.score).slice(0, 300);
-  const byDay = []; for (const h of list) { const d = day(h.g.startedAt); const last = byDay[byDay.length - 1]; if (last && last.d === d) last.l.push(h); else byDay.push({ d, l: [h] }); }
+  const list = all.filter((h) => ui.hlKind === "all" || hlKind(h) === ui.hlKind);
+  const best = list.slice().sort((a, b) => b.score - a.score).slice(0, 3); const bestSet = new Set(best);
+  const byDay = []; for (const h of list) { if (bestSet.has(h)) continue; const d = day(h.g.startedAt); const last = byDay[byDay.length - 1]; if (last && last.d === d) last.l.push(h); else byDay.push({ d, l: [h] }); }
   return `<div class="page">${liveStrip()}
-    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-      <div><h1 style="margin:0;font-size:22px">Highlights</h1><div class="sub">What you did well, newest first · ${all.length} total</div></div>
-      <span class="end">${oppSelect()}</span></div>
-    <div class="evchips" role="group" aria-label="Kind">${HL_KINDS.map(([k, l]) => `<button class="evchip ${ui.hlKind === k ? "on" : ""}" data-hlk="${k}" aria-pressed="${ui.hlKind === k}">${l}<b>${counts[k]}</b></button>`).join("")}</div>
-    ${byDay.length ? byDay.map(({ d, l }) => `<section class="hlday"><div class="hlhead"><b>${esc(d)}</b><span class="sub">${l.length} highlight${l.length === 1 ? "" : "s"}</span></div>
-      <div class="hlgrid">${l.map((h) => `<div class="hlcard">
-        <div class="hltop"><span class="tag good">${esc(hlTag(h))}</span><span class="hlclip" data-hlclip="${esc(h.g.id)}|${h.frame}" title="Clip ready" hidden>● clip ready</span><span class="sub end">${clock(h.g.startedAt)}</span></div>
-        <b class="hlt">${esc(h.title)}</b><p class="sub">${esc(h.detail)}</p>
-        <div class="hlfoot">${chip(h.g.oppChar, 22)}<span class="sub">vs ${esc(h.g.oppChar)} · ${esc(h.g.stage)}${hlWatchable(h) ? ` · ${ftime(h.frame)}` : ""}</span>
-          ${hlWatchable(h) ? `<button class="btn primary end" data-hl="${esc(h.g.id)}|${h.frame}">Watch</button>` : `<button class="btn end" data-hlgame="${esc(h.g.id)}">Open match</button>`}</div></div>`).join("")}</div></section>`).join("")
-      : `<div class="card empty">No highlights${ui.opp ? ` vs ${esc(ui.opp)}` : ""} yet.</div>`}
-    ${all.length > 300 && list.length === 300 ? `<div class="sub" style="text-align:center">Showing the latest 300.</div>` : ""}
+    <div class="pagehead"><div><h1>Highlights</h1><div class="sub">What you did well · ${list.length} in ${HL_PERIODS.find((p) => p[0] === ui.hlPeriod)[1].toLowerCase()}</div></div><span class="end">${oppSelect()}</span></div>
+    ${hlToolbar(counts, HL_KINDS)}
+    ${!list.length ? `<div class="card empty">No highlights${ui.opp ? ` vs ${esc(ui.opp)}` : ""} ${ui.hlPeriod === "all" ? "yet" : "in this period. Try All time"}.</div>` : `
+    <section><div class="hlhead"><b>Best plays</b><span class="sub">your top ${best.length}</span></div><div class="hlbest">${best.map((h) => hlItem(h, true)).join("")}</div></section>
+    ${byDay.map(({ d, l }) => { const sorted = l.slice().sort((a, b) => b.score - a.score), open = ui.hlMore[d], shown = open ? sorted : sorted.slice(0, 6);
+      return `<section class="hlday"><div class="hlhead"><b>${esc(d)}</b><span class="sub">${l.length} highlight${l.length === 1 ? "" : "s"}</span></div>
+        <div class="hlgrid2">${shown.map((h) => hlItem(h)).join("")}</div>
+        ${l.length > 6 ? `<button class="linkbtn hlmore" data-hlmore="${esc(d)}">${open ? "Show fewer" : `Show ${l.length - 6} more`}</button>` : ""}</section>`; }).join("")}`}
   </div>`;
 }
 async function markHlClips() {
@@ -1194,7 +1276,37 @@ function renderProgress() {
 }
 
 // ------------------------------------------------------------------ SETTINGS
-function renderSettings() {
+// Settings: tabs on the left + search; each card is tagged with the tab it belongs to
+const SET_TABS = [["general", "General"], ["aids", "Aids"], ["replays", "Replays & clips"], ["goals", "Goals"], ["rivals", "Rivals 2"], ["help", "Help"]];
+const SET_OF = { "Help &amp; feedback": "help", You: "general", App: "general", Updates: "general", Aids: "aids", Replays: "replays", Clips: "replays", Targets: "goals",
+  "Rivals of Aether II": "rivals", "OBS (Rivals 2 clips)": "rivals" };
+function settingsShell(html) {
+  const body = html.replace(/^<div class="page"><h1[^>]*>Settings<\/h1>/, "").replace(/<\/div>$/, "");
+  const tagged = body.replace(/<section class="card([^"]*)">([\s\S]*?)<h2([^>]*)>([^<]+)<\/h2>/g, (m, cls, pre, h2a, title) =>
+    `<section class="card${cls}" data-sec="${SET_OF[title.trim()] || "general"}">${pre}<h2${h2a}>${title}</h2>`);
+  ui.setTab ||= cfg.game === "rivals" ? "rivals" : "general";
+  const tabs = cfg.game === "rivals" ? [SET_TABS[4], ...SET_TABS.filter((t) => t[0] !== "rivals")] : SET_TABS;
+  return `<div class="page setpage"><div class="pagehead"><h1>Settings</h1><input class="setsearch end" type="search" placeholder="Search settings…" aria-label="Search settings" value="${esc(ui.setQ || "")}"></div>
+    <div class="setwrap"><nav class="setnav" aria-label="Settings sections">${tabs.map(([k, l]) => `<button class="${ui.setTab === k ? "on" : ""}" data-settab="${k}" aria-current="${ui.setTab === k ? "page" : "false"}">${l}</button>`).join("")}</nav>
+      <div class="setbody">${tagged}<div class="card empty setnone" hidden>No settings match that search.</div></div></div></div>`;
+}
+function applySettingsView(el) {
+  const q = (ui.setQ || "").trim().toLowerCase(); let any = false;
+  for (const sec of $$(".setbody section[data-sec]", el)) {
+    const grid = $(".set", sec), title = ($("h2", sec)?.textContent || "").toLowerCase();
+    if (!q) { sec.hidden = sec.dataset.sec !== ui.setTab; if (grid) [...grid.children].forEach((c) => (c.hidden = false)); continue; }
+    let hits = title.includes(q);
+    if (grid && !hits) { const kids = [...grid.children]; for (let i = 0; i < kids.length; i += 2) { const t = (kids[i].textContent + " " + (kids[i + 1]?.textContent || "")).toLowerCase(); const m = t.includes(q);
+        kids[i].hidden = !m; if (kids[i + 1]) kids[i + 1].hidden = !m; hits ||= m; } }
+    else if (grid) [...grid.children].forEach((c) => (c.hidden = false));
+    if (!grid && !hits) hits = sec.textContent.toLowerCase().includes(q);
+    sec.hidden = !hits; any ||= hits;
+  }
+  const none = $(".setnone", el); if (none) none.hidden = !q || any;
+  $$("[data-settab]", el).forEach((b) => b.classList.toggle("dim", !!q));
+}
+function renderSettings() { return settingsShell(renderSettingsInner()); }
+function renderSettingsInner() {
   const sw = (key, label, val) => `<label class="switch"><input type="checkbox" data-set="${key}" ${val ? "checked" : ""}> ${label}</label>`;
   return `<div class="page"><h1 style="margin:0;font-size:22px">Settings</h1>
     <section class="card helpcard"><div class="card-head"><div><h2 style="margin:0">Help &amp; feedback</h2><div class="sub">Something not working, or an idea? Send a report: it saves one text file you can share.</div></div>
@@ -1244,6 +1356,7 @@ function renderSettings() {
         <div id="artStatus" class="h">Checking…</div>
         <div style="display:flex;gap:10px;margin-top:6px"><button class="linkbtn" data-act="artRescan">Check again</button><button class="linkbtn" data-act="isoPick">Choose ISO…</button></div>
         <div class="h">Default art is read from your own Melee ISO (the one Slippi uses); nothing from the game ships with the app. You can also pick your own image from the portrait on Home.</div></div>
+      <span class="k">Compact view</span><div>${sw("miniAuto", "Open the compact view automatically when a game starts", !!cfg.miniAuto)}<div class="h">A small always-on-top window with your live numbers. Toggle it anytime with the button in the title bar or from the tray. Works over borderless fullscreen; not over exclusive fullscreen.</div></div>
       <label class="k" for="theme">Look</label><div><select id="theme" data-set="theme">
         <option value="melee" ${(cfg.theme || "melee") !== "classic" ? "selected" : ""}>Game themes: Melee look for Melee, Rivals look for Rivals 2</option>
         <option value="classic" ${cfg.theme === "classic" ? "selected" : ""}>Classic: plain dark for both</option></select></div>
@@ -1354,6 +1467,12 @@ function bind(el) {
   if ($("#artStatus", el)) artLine(false);
   $$("[data-act=artRescan]", el).forEach((b) => b.onclick = () => artLine(true));
   $$("[data-act=report]", el).forEach((b) => b.onclick = () => showReport());
+  $$("[data-gotab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.gotab; ui.setQ = ""; go("settings"); });
+  $$("[data-setuphide]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ setupHidden: { ...(cfg.setupHidden || {}), [b.dataset.setuphide]: true } }); render(); });
+  if ($(".setpage", el)) { applySettingsView(el);
+    $$("[data-settab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.settab; ui.setQ = ""; $(".setsearch", el).value = "";
+      $$("[data-settab]", el).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-current", x === b ? "page" : "false"); }); applySettingsView(el); $("#content").scrollTop = 0; });
+    $(".setsearch", el).oninput = (e) => { ui.setQ = e.target.value; applySettingsView(el); }; }
   $$("[data-act=issues]", el).forEach((b) => b.onclick = () => api.openExternal("https://github.com/MaxChaconM/melee-coach/issues/new"));
   $$("[data-act=checkUpdate]", el).forEach((b) => b.onclick = async () => { const o = $("#updStatus"); o.textContent = "Checking…"; const r = await api.checkUpdate();
     o.textContent = r.state === "current" ? `Up to date (v${r.version})` : r.state === "applied" ? `v${r.version} installed.`  : r.state === "installer" ? `v${r.version} needs the full installer` : r.state === "error" ? `Couldn't check: ${r.error}` : "Off"; });
@@ -1364,6 +1483,8 @@ function bind(el) {
   $$("[data-act=obsSave]", el).forEach((b) => b.onclick = async () => { b.disabled = true; b.textContent = "Saving…"; const r = await api.obsSaveNow(); b.textContent = r.ok ? "Saved" : "Save clip now"; b.disabled = false; if (!r.ok) alertBar(r.error); r2Refresh(); });
   $$("[data-clipfile]", el).forEach((b) => b.onclick = async () => { const url = await api.clipUrl(b.dataset.clipfile); if (!url) return alertBar("That clip file isn't there anymore."); showVideo(url, b.dataset.title || "Clip"); });
   $$("[data-hlk]", el).forEach((b) => b.onclick = () => { ui.hlKind = b.dataset.hlk; render(); });
+  $$("[data-hlp]", el).forEach((b) => b.onclick = () => { ui.hlPeriod = b.dataset.hlp; render(); });
+  $$("[data-hlmore]", el).forEach((b) => b.onclick = () => { ui.hlMore[b.dataset.hlmore] = !ui.hlMore[b.dataset.hlmore]; const y = $("#content").scrollTop; render(); $("#content").scrollTop = y; });
   $$("[data-hlgame]", el).forEach((b) => b.onclick = () => { const gid = b.dataset.hlgame; const s = sessions(games).find((x) => x.games.some((y) => y.id === gid)); ui.opp = null; go("review", { session: s?.start, rGame: gid, rEvent: null }); });
   $$("[data-opp]", el).forEach((sel) => sel.onchange = () => { ui.opp = sel.value || null; ui.session = null; ui.rGame = null; ui.rEvent = null; ui.gameId = null; render(); });
   $$("[data-mu]", el).forEach((b) => b.onclick = () => { go("matchups", { mu: b.dataset.mu }); });
@@ -1508,6 +1629,7 @@ function scoutNotify(sc) {
   try { new Notification(`vs ${sc.meta.oppName || sc.meta.oppCode} · ${sc.r.w}–${sc.r.l}`, { body: [sc.reads[0], sc.note && `Notes: ${sc.note}`].filter(Boolean).join("\n") || `${sc.n} games before`, silent: true }); } catch {}
 }
 api.on("gameStart", (meta) => {
+  if (cfg.game !== "rivals") { const sc0 = scoutFor(meta); pushMini({ scout: sc0 ? (sc0.first ? { first: true, name: meta.oppName || meta.oppCode } : { name: meta.oppName || meta.oppCode, w: sc0.r.w, l: sc0.r.l, read: sc0.reads[0] || "" }) : null }); }
   if (cfg.game !== "rivals" && cfg.scout?.on !== false) { const sc = scoutFor(meta); showScout(sc);
     if (cfg.scout?.notify !== false) scoutNotify(sc);
     if (cfg.scout?.voice && sc && !sc.first) setTimeout(() => say(`${sc.r.w} and ${sc.r.l} against them.${sc.reads[0] ? " " + sc.reads[0].split(".")[0] + "." : ""}`), 2500); }
@@ -1553,7 +1675,7 @@ api.on("config", async (c) => { const was = cfg.game; cfg = c;
 api.on("status", (s) => { setTimeout(updateStatusBar); const changed = s.connected !== status.connected || s.inGame !== status.inGame; status = s; if (!s.inGame) liveSnap = null; if (changed && view !== "games") render(); else if (changed) updateLive(); });
 api.on("live", (snap) => { const first = !liveSnap; liveSnap = snap; if (first && view !== "games") render(); else updateLive(); });
 api.on("gameEnd", async () => { liveSnap = null; cache.clear(); await refresh(); });
-api.on("games", async () => { cache.clear(); await refresh(); });
+api.on("games", async () => { cache.clear(); await refresh(); pushMini(); });
 // Status bar: connection on the left, import progress in the middle, game count on the right.
 // Only text and widths change, so nothing flashes while numbers update.
 let sbFadeTimer = null;
@@ -1598,6 +1720,20 @@ function showReport() {
       b.textContent = "Saved"; $("[data-x]", m).textContent = "Close"; } catch (e) { $(".rres", m).innerHTML = `<span class="bad">Couldn't save the report: ${esc(e.message)}</span>`; b.disabled = false; b.textContent = "Save report"; } };
   document.body.appendChild(m); setTimeout(() => $("#rnote", m).focus(), 50);
 }
+// ---------------------------------------------------------------- compact view data
+function pushMini(extra = {}) {
+  const d = { game: cfg.game || "melee", ...extra };
+  if (d.game === "rivals" && r2?.games) { const today = new Date().toDateString(); const l = r2.games.filter((g) => new Date(g.startedAt).toDateString() === today);
+    const st = l.filter((g) => g.stats), lg = l[0];
+    d.r2 = { n: l.length, w: l.filter((g) => g.result === "win").length, l: l.filter((g) => g.result === "loss").length, st: st.length, kos: st.reduce((a, g) => a + g.stats.kos, 0), deaths: st.reduce((a, g) => a + g.stats.deaths, 0), dealt: st.reduce((a, g) => a + g.stats.dmgDealt, 0),
+      last: lg ? `${lg.result === "win" ? "won" : lg.result === "loss" ? "lost" : "left early"} vs ${lg.opp?.name || "–"}${lg.stats ? ` · ${lg.stats.kos} KO, ${lg.stats.deaths} deaths` : ""}` : "" }; }
+  else if (games.length) { const ss = sessions(games), last = ss[ss.length - 1]; const r = record(last.games.filter((g) => g.complete !== false)); const v = metricVals(aggSummaries(last.games));
+    d.session = { n: last.games.length, w: r.w, l: r.l, lc: v.lc == null ? null : Math.round(v.lc), tech: v.tech == null ? null : Math.round(v.tech) };
+    if (cfg.focus) d.focus = metric(cfg.focus.key).name; }
+  api.miniPush(d);
+}
+$("#miniBtn").onclick = () => api.miniToggle();
+api.on("miniState", (on) => { $("#miniBtn").classList.toggle("on", !!on); $("#miniBtn").setAttribute("aria-pressed", String(!!on)); if (on) pushMini(); });
 function showWelcome() {
   const m = document.createElement("div"); m.className = "vmodal welcome"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Welcome to Melee Coach");
   m.innerHTML = `<div class="vbox wbox"><svg width="64" height="64" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="44" fill="#0d1240"/><polygon points="68,26 132,26 176,70 176,130 132,174 68,174 24,130 24,70" fill="#3a2d00" stroke="#f5c400" stroke-width="12" stroke-linejoin="round"/><circle cx="100" cy="101" r="48" fill="#c99a00"/><circle cx="100" cy="97" r="46" fill="#f5c400"/><path d="M121.21 78.79 A30 30 0 1 0 121.21 121.21" fill="none" stroke="#b58a00" stroke-width="11" stroke-linecap="round"/><path d="M111.31 88.69 A16 16 0 1 0 111.31 111.31" fill="none" stroke="#b58a00" stroke-width="7" stroke-linecap="round"/></svg>
@@ -1608,9 +1744,9 @@ function showWelcome() {
   $$("[data-wgame]", m).forEach((b) => b.onclick = async () => { const g = b.dataset.wgame; cfg = await api.setConfig({ onboarded: true, game: g });
     if (g === "rivals" && !r2) r2 = await api.r2Data(); m.remove(); applyGame(); view = "home"; $$(".rail button").forEach((x) => x.classList.toggle("on", x.dataset.view === view)); render(); });
 }
-(async () => { cfg = await api.config(); preloadSounds(); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render();
+(async () => { cfg = await api.config(); preloadSounds(); api.clipCheck().then((c) => { ui.clipOk = !!c?.ok; if (view === "home") render(); }).catch(() => {}); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render();
   if (!cfg.onboarded) showWelcome(); })();
-api.on("r2", () => r2Refresh());
+api.on("r2", async () => { await r2Refresh(); pushMini(); });
 api.on("obs", (r) => { if (!r.ok) alertBar("OBS clip: " + r.error); });
 function alertBar(msg) { const box = $("#sbImport"); box.hidden = false; $("#sbImportText").textContent = msg; $("#sbCount").textContent = ""; $("#sbFill").style.width = "0"; setTimeout(() => { box.hidden = true; }, 6000); }
 function showVideo(url, title) {
@@ -1625,7 +1761,7 @@ api.on("goto", (p) => { if (p?.view) go(p.view); });
 $$(".gswitch button").forEach((b) => b.onclick = async () => {
   if ((cfg.game || "melee") === b.dataset.game || document.body.classList.contains("switching")) return;
   const to = b.dataset.game; const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || cfg.theme === "classic";
-  const swap = async () => { cfg = await api.setConfig({ game: to }); if (cfg.game === "rivals" && !r2) r2 = await api.r2Data();
+  const swap = async () => { cfg = await api.setConfig({ game: to }); if (cfg.game === "rivals" && !r2) r2 = await api.r2Data(); pushMini();
     $$(".rail button").forEach((x) => x.classList.toggle("on", x.dataset.view === view)); render(); $("#content").scrollTop = 0; };
   if (reduce) return swap();
   const w = document.createElement("div"); w.className = `gwipe to-${to}`; w.innerHTML = `<i></i><i></i><i></i>`;

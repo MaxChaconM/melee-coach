@@ -109,7 +109,28 @@ function releaseClipsLater() {
   idleTimer = setTimeout(() => { if (!inGame) { queuePrepClips(); clips.resume(); } }, (cfg.clipsIdleMin ?? 5) * 60e3);
 }
 let win = null, tray = null, quitting = false, feed = null;
-const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
+const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data);
+  if (mini && !mini.isDestroyed() && MINI_CH.has(ch)) mini.webContents.send(ch, data); };
+
+// ---------------------------------------------------------------- compact view: small always-on-top window
+const MINI_CH = new Set(["live", "gameStart", "gameEnd"]);
+let mini = null, miniLast = {};
+function openMini() {
+  if (mini && !mini.isDestroyed()) { mini.showInactive(); return; }
+  const b = cfg.miniBounds || {}; const { screen } = require("electron"); const wa = screen.getPrimaryDisplay().workArea;
+  mini = new BrowserWindow({ width: 340, height: 150, x: b.x ?? wa.x + wa.width - 360, y: b.y ?? wa.y + 20, frame: false, transparent: true, resizable: false,
+    alwaysOnTop: true, skipTaskbar: true, focusable: true, show: false, title: "Melee Coach · compact",
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
+  mini.setAlwaysOnTop(true, "screen-saver"); mini.setVisibleOnAllWorkspaces(true);
+  mini.loadFile(path.join(__dirname, "ui", "mini.html")); mini.once("ready-to-show", () => mini.showInactive());
+  const save = () => { if (mini && !mini.isDestroyed()) { const [x, y] = mini.getPosition(); cfg = { ...cfg, miniBounds: { x, y } }; saveConfig(); } };
+  mini.on("moved", save); mini.on("closed", () => { mini = null; });
+}
+function closeMini() { if (mini && !mini.isDestroyed()) mini.close(); mini = null; }
+ipcMain.handle("miniToggle", (_e, on) => { const want = on ?? !(mini && !mini.isDestroyed()); want ? openMini() : closeMini(); send("miniState", want); return want; });
+ipcMain.on("miniPush", (_e, d) => { miniLast = { ...miniLast, ...d }; if (mini && !mini.isDestroyed()) mini.webContents.send("mini", d); });
+ipcMain.on("miniReady", () => { if (mini && !mini.isDestroyed()) mini.webContents.send("mini", miniLast); });
+ipcMain.on("showMain", () => { if (win) { win.show(); win.focus(); } });
 
 // Audio cues are played by the window (Web Audio), so they keep working while it's hidden in the tray.
 const audio = { play: (name) => send("cue", name), say: (text) => send("say", text) };
@@ -155,6 +176,7 @@ function createTray() {
   const menu = () => Menu.buildFromTemplate([
     { label: "Open Melee Coach", click: showWindow },
     { label: feed?.connected ? "● Connected to game" : "Waiting for game…", enabled: false },
+    { label: "Compact view", type: "checkbox", checked: !!(mini && !mini.isDestroyed()), click: () => { (mini && !mini.isDestroyed()) ? closeMini() : openMini(); } },
     ...(pendingUpdate ? [{ label: `Restart to update (v${pendingUpdate.version})`, click: () => restartApp() }] : []),
     { type: "separator" },
     { label: "Quit", click: () => { quitting = true; app.quit(); } },
@@ -445,7 +467,7 @@ app.whenReady().then(() => {
   feed = new LiveFeed(getCfg, audio, {
     status: (s) => { send("status", s); refreshTray(); },
     connected: () => { if (cfg.voice) audio.say("Coach connected."); },
-    gameStart: (meta) => { holdClipsForPlay(); send("gameStart", meta); },
+    gameStart: (meta) => { holdClipsForPlay(); if (cfg.miniAuto) openMini(); send("gameStart", meta); },
     live: (snap) => send("live", snap),
     gameEnd: (g) => {
       if (g.durationFrames >= 60 * 20) { store.save(g); send("gameEnd", { id: g.id }); }

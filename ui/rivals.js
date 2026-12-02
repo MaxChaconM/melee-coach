@@ -48,7 +48,18 @@ function renderR2Home() {
   const rows = r2CharRows(), t = r2Totals(rows);
   const recent = r2.games.slice(0, 8);
   const tile = (label, v, sub, tone) => `<div class="stat"><span>${label}</span><b style="color:${tone || "var(--text)"}">${v}</b><span class="sub">${sub}</span></div>`;
-  return `<div class="page">${r2Hero(rows, t)}<div id="r2Recap"></div>
+  const main = rows.find((r) => r.c.name !== "Random pick") || rows[0], artKey = `r2:${main?.c.name || "Your main"}`;
+  const setup = [
+    { ok: true, label: "Rivals 2 found", done: `tag ${r2.tag || "–"}`, why: "", action: "", tab: "rivals" },
+    { ok: !!(cfg.artCustom || {})[artKey], label: "Your main's picture", done: "Set", why: "Pick any image of your main to show on Home.", action: "Choose image", attr: `data-r2pick="${esc(artKey)}"` },
+    { ok: !!cfg.obs?.enabled, label: "OBS clips (optional)", done: "On", why: "Save a video of every game to watch in Review.", action: "Set up", tab: "rivals" },
+  ];
+  const lastG = r2.games[0], tracked = r2.games.filter((g) => g.result).length;
+  const next = !cfg.obs?.enabled && tracked >= 3 ? { icon: "▶", title: "Turn on OBS clips to rewatch your games", why: "Melee Coach saves OBS's replay buffer after every game, so Review fills up on its own.", action: "Set up OBS", attr: `data-gotab="rivals"` }
+    : lastG?.clip ? { icon: "▶", title: `Watch your last game vs ${lastG.opp?.name || "–"}`, why: lastG.stats ? `${lastG.stats.kos} KO · ${lastG.stats.deaths} deaths · ${Math.round(lastG.stats.dmgDealt)}% dealt` : "", action: "Open review", attr: `data-go="review"` }
+    : tracked < 3 ? { icon: "▶", title: "Play a few games with Melee Coach open", why: "That's how it tracks game-by-game results, highlights and your progress.", action: "See your games", attr: `data-go="games"` }
+    : { icon: "◎", title: "Check how this week is going", why: "Your win rate and K/D by week, and by character.", action: "Open progress", attr: `data-go="progress"` };
+  return `<div class="page">${r2Hero(rows, t)}${setupCard(setup, "rivals")}${nextStepCard(next)}<div id="r2Recap"></div>
     <section class="card"><div class="card-head"><h2>All time</h2><span class="sub">from the game's own stats, which count leaving a game as a loss; game-by-game records here leave those out</span></div>
       <div class="mustats">
         ${tile("Record", `${t.w || 0}–${t.l || 0}`, `${fmt(pct(t.w, t.m), "%")} wins`, pct(t.w, t.m) >= 50 ? "var(--teal)" : "var(--red)")}
@@ -128,22 +139,43 @@ async function loadR2Hero() {
 function r2Highlights() {
   const out = [];
   for (const g of r2.games) { const s = g.stats; if (!s) continue;
-    if (g.result === "win" && s.deaths === 0) out.push({ g, score: 100 + s.kos, title: "Flawless win", detail: `${s.kos} KO without losing a stock` });
-    else if (g.result === "win" && s.deaths >= 2 && s.kos >= 3) out.push({ g, score: 70 + s.kos, title: "Comeback win", detail: `won after losing ${s.deaths} stocks` });
-    if (s.parryTry >= 3 && s.parryOk === s.parryTry) out.push({ g, score: 60 + s.parryOk, title: "Perfect parries", detail: `${s.parryOk} of ${s.parryTry}` });
-    if (s.dmgDealt >= 400) out.push({ g, score: 50 + s.dmgDealt / 20, title: `${Math.round(s.dmgDealt)}% dealt`, detail: `in ${secs(g.durationSec)}` });
-    if (g.result === "win" && g.durationSec && g.durationSec < 120) out.push({ g, score: 55, title: "Quick win", detail: `over in ${secs(g.durationSec)}` });
+    if (g.result === "win" && s.deaths === 0) out.push({ g, k: "clutch", score: 100 + s.kos, title: "Flawless win", detail: `${s.kos} KO without losing a stock` });
+    else if (g.result === "win" && s.deaths >= 2 && s.kos >= 3) out.push({ g, k: "clutch", score: 70 + s.kos, title: "Comeback win", detail: `won after losing ${s.deaths} stocks` });
+    if (s.parryTry >= 3 && s.parryOk === s.parryTry) out.push({ g, k: "exec", score: 60 + s.parryOk, title: "Perfect parries", detail: `${s.parryOk} of ${s.parryTry}` });
+    if (s.dmgDealt >= 400) out.push({ g, k: "combo", score: 50 + s.dmgDealt / 20, title: `${Math.round(s.dmgDealt)}% dealt`, detail: `in ${secs(g.durationSec)}` });
+    if (g.result === "win" && g.durationSec && g.durationSec < 120) out.push({ g, k: "kill", score: 55, title: "Quick win", detail: `over in ${secs(g.durationSec)}` });
   }
   return out.sort((a, b) => b.score - a.score || Date.parse(b.g.startedAt) - Date.parse(a.g.startedAt));
 }
+const R2_KINDS = [["all", "All"], ["clutch", "Big wins"], ["exec", "Parries"], ["combo", "Damage"], ["kill", "Quick wins"]];
+const R2_TAG = { clutch: "BIG WIN", exec: "PARRIES", combo: "DAMAGE", kill: "QUICK WIN" };
+function r2HlItem(h, big) {
+  return `<article class="hlitem ${big ? "big" : ""}" style="--k:${HL_COLOR[h.k] || "var(--teal)"}">
+    <div class="hlmeta"><span class="hlkind">${R2_TAG[h.k] || "NICE"}</span><span class="sub end">${big ? day(h.g.startedAt) + " · " : ""}${clock(h.g.startedAt)}</span></div>
+    <b class="hlt">${esc(h.title)}</b><p class="sub">${esc(h.detail)}</p>
+    <div class="hlfoot">${r2chip(h.g.opp, 22)}<span class="sub">vs ${esc(h.g.opp?.name || "–")} · ${esc(h.g.stage || "")}</span>
+      ${h.g.clip ? `<button class="btn primary end" data-clipfile="${esc(h.g.clip)}" data-title="${esc(h.title)}">▶ Watch</button>` : `<button class="btn end" data-go="games">Open games</button>`}</div></article>`;
+}
 function renderR2Highlights() {
   if (!r2?.available) return renderR2Home();
-  const hl = r2Highlights();
-  return `<div class="page"><div><h1 style="margin:0;font-size:22px">Highlights</h1><div class="sub">Your best Rivals 2 games, picked from each game's stats (flawless and comeback wins, perfect parries, big damage)</div></div>
-    ${hl.length ? `<div class="hlgrid">${hl.slice(0, 60).map((h) => `<div class="card hlcard">${r2chip(h.g.opp, 34)}<div style="min-width:0;flex:1"><b>${esc(h.title)}</b>
-        <div class="sub">vs ${esc(h.g.opp?.name || "–")} · ${esc(h.detail)} · ${day(h.g.startedAt)}</div></div>
-        ${h.g.clip ? `<button class="btn" data-clipfile="${esc(h.g.clip)}" data-title="${esc(h.title)}">▶ Clip</button>` : ""}</div>`).join("")}</div>`
-      : `<div class="card empty">No highlights yet. They're picked from per-game stats, which start with games played while Melee Coach is open.</div>`}</div>`;
+  ui.hlKind ||= "all"; ui.hlPeriod ||= "month"; ui.hlMore ||= {};
+  const days = HL_PERIODS.find((p) => p[0] === ui.hlPeriod)[2], since = days ? Date.now() - days * 864e5 : 0;
+  const all = r2Highlights().filter((h) => Date.parse(h.g.startedAt) >= since);
+  const counts = Object.fromEntries(R2_KINDS.map(([k]) => [k, k === "all" ? all.length : all.filter((h) => h.k === k).length]));
+  if (!R2_KINDS.some(([k]) => k === ui.hlKind)) ui.hlKind = "all";
+  const list = all.filter((h) => ui.hlKind === "all" || h.k === ui.hlKind);
+  const best = list.slice(0, 3), bestSet = new Set(best);
+  const byDay = []; for (const h of list.filter((x) => !bestSet.has(x)).sort((a, b) => Date.parse(b.g.startedAt) - Date.parse(a.g.startedAt))) {
+    const d = day(h.g.startedAt); const last = byDay[byDay.length - 1]; if (last && last.d === d) last.l.push(h); else byDay.push({ d, l: [h] }); }
+  return `<div class="page">
+    <div class="pagehead"><div><h1>Highlights</h1><div class="sub">Your best Rivals 2 games, picked from each game's stats · ${list.length} in ${HL_PERIODS.find((p) => p[0] === ui.hlPeriod)[1].toLowerCase()}</div></div></div>
+    ${hlToolbar(counts, R2_KINDS)}
+    ${!list.length ? `<div class="card empty">No highlights ${ui.hlPeriod === "all" ? "yet. They come from games played while Melee Coach is open" : "in this period. Try All time"}.</div>` : `
+    <section><div class="hlhead"><b>Best plays</b><span class="sub">your top ${best.length}</span></div><div class="hlbest">${best.map((h) => r2HlItem(h, true)).join("")}</div></section>
+    ${byDay.map(({ d, l }) => { const open = ui.hlMore[d], shown = open ? l : l.slice(0, 6);
+      return `<section class="hlday"><div class="hlhead"><b>${esc(d)}</b><span class="sub">${l.length} highlight${l.length === 1 ? "" : "s"}</span></div>
+        <div class="hlgrid2">${shown.map((h) => r2HlItem(h)).join("")}</div>${l.length > 6 ? `<button class="linkbtn hlmore" data-hlmore="${esc(d)}">${open ? "Show fewer" : `Show ${l.length - 6} more`}</button>` : ""}</section>`; }).join("")}`}
+  </div>`;
 }
 
 // ---------------------------------------------------------------- review (OBS clips)
@@ -183,10 +215,12 @@ function renderR2Progress() {
   const maxG = Math.max(1, ...list.map(([, w]) => w.w + w.l));
   const byChar = {}; for (const g of r2.games) if (g.result && g.me) { const c = (byChar[g.me.name] ||= { c: g.me, w: 0, l: 0 }); g.result === "win" ? c.w++ : c.l++; }
   return `<div class="page"><div><h1 style="margin:0;font-size:22px">Progress</h1><div class="sub">Rivals 2, week by week (games with a known result)</div></div>
-    ${list.length ? `<section class="card"><div class="card-head"><h2>Win rate by week</h2><span class="sub">bar height = games played, color = win rate</span></div>
-      <div class="pweeks">${list.map(([d, w]) => { const wr = pct(w.w, w.w + w.l); return `<div class="pweek" title="${w.w}–${w.l}">
-        ${bar(w.w + w.l, maxG, wr >= 50 ? "var(--teal)" : "var(--red)")}<b style="color:${wr >= 50 ? "var(--teal)" : "var(--red)"}">${wr}%</b><span class="sub">${new Date(d).toLocaleDateString([], { month: "short", day: "numeric" })}</span>
-        <span class="sub">${!w.n ? "" : w.de ? `${fmt(ratio(w.ko, w.de))} K/D` : `${w.ko} KO, no deaths`}</span></div>`; }).join("")}</div></section>
+    ${list.length ? `<section class="card"><div class="card-head"><h2>Win rate by week</h2><span class="sub">games with a result</span></div>
+      ${trendChart(list.map(([d, w]) => ({ label: new Date(d).toLocaleDateString([], { month: "short", day: "numeric" }), sub: `${w.w}–${w.l}`, v: w.w + w.l ? pct(w.w, w.w + w.l) : null, tone: w.w + w.l ? (pct(w.w, w.w + w.l) >= 50 ? "good" : "bad") : "" })),
+        { unit: "%", target: 50, name: "Win rate by week", per: "per week" })}</section>
+    <section class="card"><div class="card-head"><h2>KOs per death by week</h2><span class="sub">from games played while Melee Coach was open</span></div>
+      ${trendChart(list.map(([d, w]) => ({ label: new Date(d).toLocaleDateString([], { month: "short", day: "numeric" }), sub: `${w.ko} KO · ${w.de} deaths`, v: w.n ? (w.de ? Math.round((w.ko / w.de) * 100) / 100 : w.ko) : null, tone: w.n ? ((w.de ? w.ko / w.de : w.ko) >= 1 ? "good" : "bad") : "" })),
+        { target: 1, name: "KOs per death by week", per: "per week", fmt: (v) => v.toFixed(2) })}</section>
     <section class="card"><div class="card-head"><h2>By character</h2><span class="sub">games tracked by Melee Coach</span></div>
       <div class="wlist">${Object.values(byChar).sort((a, b) => b.w + b.l - (a.w + a.l)).map((c) => { const wr = pct(c.w, c.w + c.l);
         return `<div class="r2game">${r2chip(c.c, 26)}<b style="flex:1">${r2name(c.c)}</b><span>${c.w}–${c.l}</span><span style="width:60px;text-align:right;color:${wr >= 50 ? "var(--teal)" : "var(--red)"}">${wr}%</span></div>`; }).join("")}</div></section>`
@@ -203,12 +237,41 @@ function r2GameRow(g) {
     ${g.clip ? `<button class="btn" data-clipfile="${esc(g.clip)}" data-title="${esc(`${g.me?.name || ""} vs ${g.opp?.name || ""}`)}">▶ Clip</button>` : ""}
     <button class="linkbtn" data-r2hide="${esc(g.id)}" title="Hide this from your history (e.g. a training session)">Hide</button></div>`;
 }
+// Games: same layout as Melee's (month groups on the left, the selected game on the right)
 function renderR2Games() {
   if (!r2?.available) return renderR2Home();
-  const byDay = {}; for (const g of r2.games) (byDay[day(g.startedAt)] ||= []).push(g);
-  return `<div class="page"><div><h1 style="margin:0;font-size:22px">Rivals 2 games</h1><div class="sub">${r2.games.length} games · Rivals keeps the last 128 replays; Melee Coach keeps the history</div></div>
-    ${Object.entries(byDay).map(([d, l]) => `<section class="card"><div class="card-head"><h2>${esc(d)}</h2><span class="sub">${l.length} game${l.length === 1 ? "" : "s"}${(() => { const w = l.filter((g) => g.result === "win").length, lo = l.filter((g) => g.result === "loss").length; return w + lo ? ` · ${w}–${lo}` : ""; })()}</span></div>
-      <div class="wlist">${l.map(r2GameRow).join("")}</div></section>`).join("") || `<div class="card empty">No replays yet.</div>`}</div>`;
+  const gs = r2.games; if (!ui.r2game || !gs.some((g) => g.id === ui.r2game)) ui.r2game = gs[0]?.id;
+  const cur = gs.find((g) => g.id === ui.r2game);
+  const monthOf = (iso) => new Date(iso).toLocaleDateString([], { month: "long", year: "numeric" });
+  const months = []; for (const g of gs) { const m = monthOf(g.startedAt); let M = months[months.length - 1]; if (!M || M.m !== m) months.push(M = { m, l: [] }); M.l.push(g); }
+  ui.r2mon ||= new Set([cur ? monthOf(cur.startedAt) : months[0]?.m]);
+  const resBadge = (g) => g.result === "win" ? `<span class="res w">W</span>` : g.result === "loss" ? `<span class="res l">L</span>` : `<span class="res" title="${g.endedEarly ? "Left early: not counted" : "No result"}">–</span>`;
+  const rec = (l) => `${l.filter((g) => g.result === "win").length}–${l.filter((g) => g.result === "loss").length}`;
+  const st = cur?.stats;
+  const tile = (label, val, sub) => `<div class="stat"><label>${label}</label><b>${val}</b><span>${sub || ""}</span></div>`;
+  return `<div class="games-layout">
+    <aside class="glist"><div class="head"><b>Games</b><span class="sub" style="margin-left:auto">${gs.length}</span></div>
+      <div class="rows">${months.map(({ m, l }) => { const open = ui.r2mon.has(m);
+        return `<button class="gmon ${open ? "open" : ""}" data-r2mon="${esc(m)}" aria-expanded="${open}"><span class="chev">›</span><span>${esc(m)}</span><span class="gdmeta">${l.length} · ${rec(l)}</span></button>
+        ${open ? l.map((g) => `<button class="grow ${g.id === ui.r2game ? "sel" : ""}" data-r2game="${esc(g.id)}">${r2chip(g.opp, 34)}
+          <span class="who"><div>vs ${esc(g.opp?.name || "–")}</div><div class="sub">${esc(day(g.startedAt))} · ${clock(g.startedAt)} · ${esc(g.stage || "")}</div></span>${resBadge(g)}</button>`).join("") : ""}`; }).join("")
+        || `<div class="sub" style="padding:10px">No replays yet.</div>`}</div></aside>
+    <div class="gdetail"><div class="page">${cur ? `
+      <section class="card"><div class="card-head">${r2chip(cur.me, 40)}<span class="vs">vs</span>${r2chip(cur.opp, 40)}
+        <div style="min-width:0"><h2 style="margin:0">${r2name(cur.me)} vs ${cur.opp ? r2name(cur.opp) : "–"} ${resBadge(cur)}</h2>
+          <div class="sub">${day(cur.startedAt)}, ${clock(cur.startedAt)} · ${esc(cur.stage || "")} · ${secs(cur.durationSec)}${cur.mode ? ` · ${esc(cur.mode)}` : ""}</div></div>
+        <span class="end" style="display:flex;gap:8px">${cur.clip ? `<button class="btn primary" data-clipfile="${esc(cur.clip)}" data-title="${esc(`${cur.me?.name || ""} vs ${cur.opp?.name || ""}`)}">▶ Watch clip</button>` : ""}
+          <button class="btn" data-r2hide="${esc(cur.id)}" title="Hide this from your history (e.g. a training session)">Hide game</button></span></div>
+        ${cur.endedEarly ? `<div class="sub" style="margin-top:10px">Someone left before the last stock, so this game doesn't count as a win or loss.</div>` : ""}</section>
+      ${st ? `<section class="card"><div class="card-head"><h2>This game</h2><span class="sub">from the game's stats</span></div><div class="stats" style="margin-top:12px">
+        ${tile("KO / deaths", `${st.kos} / ${st.deaths}`, st.deaths ? `${(st.kos / st.deaths).toFixed(2)} K/D` : "no deaths")}
+        ${tile("Damage", Math.round(st.dmgDealt) + "%", `${Math.round(st.dmgTaken)}% taken`)}
+        ${tile("Parries", st.parryTry ? `${st.parryOk}/${st.parryTry}` : "–", st.parryTry ? Math.round((100 * st.parryOk) / st.parryTry) + "% landed" : "none tried")}
+        ${tile("Grabs", st.grabTry ? `${st.grabOk}/${st.grabTry}` : "–", st.grabTry ? Math.round((100 * st.grabOk) / st.grabTry) + "% landed" : "none tried")}</div></section>`
+      : `<div class="card empty">Detailed stats come from games played while Melee Coach is open.</div>`}
+      ${cur.opp ? `<section class="card"><div class="card-head">${r2chip(cur.opp, 26)}<h2>Vs ${esc(cur.opp.name)}</h2><button class="linkbtn end" data-r2mugo="${esc(cur.opp.name)}">Matchup →</button></div>
+        <div class="sub" style="margin-top:8px">${(() => { const l = gs.filter((g) => g.opp?.name === cur.opp.name); return `${l.length} game${l.length === 1 ? "" : "s"} · ${rec(l)}`; })()}${(cfg.r2Notes || {})[cur.opp.name] ? ` · your notes: ${esc((cfg.r2Notes || {})[cur.opp.name])}` : ""}</div></section>` : ""}
+    ` : `<div class="card empty">No replays yet.</div>`}</div></div></div>`;
 }
 function renderR2Matchups() {
   if (!r2?.available) return renderR2Home();
@@ -243,6 +306,10 @@ function renderR2Matchups() {
 function bindR2(el) {
   loadR2Hero(); loadR2Clip();
   $$("[data-r2rev]", el).forEach((b) => b.onclick = () => { ui.r2rev = b.dataset.r2rev; render(); });
+  $$("[data-r2game]", el).forEach((b) => b.onclick = () => { ui.r2game = b.dataset.r2game; const y = $(".glist .rows", el)?.scrollTop; render(); const n = $(".glist .rows"); if (n && y != null) n.scrollTop = y; });
+  $$("[data-r2mon]", el).forEach((b) => b.onclick = () => { const m = b.dataset.r2mon; ui.r2mon.has(m) ? ui.r2mon.delete(m) : ui.r2mon.add(m); const y = $(".glist .rows", el)?.scrollTop; render(); const n = $(".glist .rows"); if (n && y != null) n.scrollTop = y; });
+  $$("[data-r2mugo]", el).forEach((b) => b.onclick = () => { ui.r2mu = b.dataset.r2mugo; go("matchups"); });
+  $$("[data-r2pick]", el).forEach((b) => b.onclick = async () => { const c = await api.pickArt(b.dataset.r2pick); if (c) { cfg = c; render(); } });
   $$("[data-r2mu]", el).forEach((b) => b.onclick = () => { ui.r2mu = b.dataset.r2mu; render(); });
   $$("[data-r2hide]", el).forEach((b) => b.onclick = async () => { await api.r2Hide(b.dataset.r2hide); r2Refresh(); });
   $$("[data-r2note]", el).forEach((t) => { let tm = null; t.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { cfg = await api.setConfig({ r2Notes: { ...(cfg.r2Notes || {}), [t.dataset.r2note]: t.value } }); }, 600); }; });
