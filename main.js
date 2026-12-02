@@ -294,7 +294,7 @@ function announceUpdate() {
   announced = v; pendingUpdate = { version: v, notes: pk.notes || [] };
   send("update", { state: "ready", ...pendingUpdate });
   if (!win || !win.isVisible()) {
-    try { const { Notification } = require("electron"); const n = new Notification({ title: `Melee Coach ${v} is ready`, body: "Click to restart and use the new version." }); n.on("click", restartApp); n.show(); } catch {}
+    try { const { Notification } = require("electron"); const n = new Notification({ title: `Melee Coach ${v} is ready`, body: "Click to restart and use the new version." }); n.on("click", () => restartApp(false)); n.show(); } catch {}
   }
   refreshTrayMenu && refreshTrayMenu();
 }
@@ -309,13 +309,42 @@ function watchForUpdates() {
     });
   } catch (e) { console.log("[update] can't watch app folder:", e.message); }
 }
-function restartApp() {
+function restartApp(keepHidden) {
   quitting = true;
-  app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--hidden") });
+  app.relaunch({ args: process.argv.slice(1).filter((a) => keepHidden || a !== "--hidden") });
   app.exit(0);
 }
+// ---------------------------------------------------------------- update on launch
+// Every launch checks for an update straight away. If one is installed while the intro is playing, the intro says so
+// and the app restarts into the new version by itself, so nobody has to go to Settings. If the check is slow, it
+// finishes in the background and the usual restart pop-up appears instead.
+let launchUpdate = Promise.resolve({ state: "off" });
+function startLaunchUpdate() {
+  if (!cfg.updateRepo || cfg.updateOnLaunch === false) return;
+  launchUpdate = checkGithubUpdate(false).catch((e) => ({ state: "error", error: e.message }));
+  launchUpdate.then((r) => {
+    // started hidden (Windows startup, tray): nobody is watching, so restart into the new version quietly
+    if (r?.state === "applied" && process.argv.includes("--hidden") && (!win || !win.isVisible()) && cfg.autoRelaunchedFor !== r.version) {
+      cfg.autoRelaunchedFor = r.version; saveConfig(); setTimeout(() => restartApp(true), 1500);
+    }
+  });
+}
+ipcMain.handle("launchUpdate", async (_e, ms = 2500) => {
+  const r = await Promise.race([launchUpdate, new Promise((res) => setTimeout(() => res({ state: "pending" }), ms))]);
+  if (r?.state === "applied") { if (cfg.autoRelaunchedFor === r.version) return { state: "applied-loop", version: r.version }; cfg.autoRelaunchedFor = r.version; saveConfig(); }
+  return r;
+});
+ipcMain.handle("introFlags", () => ({ noIntro: !!process.env.MC_SHOT && !process.env.MC_INTRO }));
+// first-run guide: the connect code Slippi Launcher already knows
+ipcMain.handle("detectSlippi", () => {
+  const out = { connectCode: null };
+  for (const f of [path.join(process.env.APPDATA || "", "Slippi Launcher", "netplay", "User", "Slippi", "user.json"), path.join(process.env.APPDATA || "", "Slippi Launcher", "netplay", "user.json")]) {
+    try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (j.connectCode) { out.connectCode = String(j.connectCode).toUpperCase(); break; } } catch {}
+  }
+  return out;
+});
 let refreshTrayMenu = null;
-ipcMain.handle("restartApp", () => restartApp());
+ipcMain.handle("restartApp", () => restartApp(false));
 ipcMain.handle("pendingUpdate", () => pendingUpdate);
 ipcMain.handle("justUpdated", () => {
   const v = app.getVersion(), prev = cfg.lastVersion; if (prev !== v) { cfg.lastVersion = v; saveConfig(); }
@@ -479,6 +508,7 @@ app.whenReady().then(() => {
   const refreshTray = createTray(); refreshTrayMenu = refreshTray;
   try { rivals.start(); } catch (e) { console.log("[rivals]", e.message); }
   watchForUpdates();
+  startLaunchUpdate();
   feed = new LiveFeed(getCfg, audio, {
     status: (s) => { send("status", s); refreshTray(); },
     connected: () => { if (cfg.voice) audio.say("Coach connected."); },
@@ -498,7 +528,7 @@ app.whenReady().then(() => {
   releaseClipsLater(); // background clip prep starts once the app has been idle for a while
   learnMain();
   setTimeout(refreshShortcutIcons, 5000);
-  setTimeout(() => checkGithubUpdate(false), 30000); setInterval(() => checkGithubUpdate(false), 6 * 3600e3);
+  setInterval(() => checkGithubUpdate(false), 6 * 3600e3);
   setTimeout(cleanOldInstallers, 20000); // give the setup .exe time to exit after launching us
 });
 app.on("second-instance", showWindow);

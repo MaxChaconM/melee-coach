@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.24.1",
+  "version": "0.25.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,10 +71,10 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Smoother app: toggles, filters, sorting and live updates now only change what changed instead of redrawing the whole page. Scroll position, images, clips and open sections stay put",
-    "The page entrance animation plays once when you open a page, and no longer replays when something on the page changes",
-    "Picking a character in Matchups fades just the detail panel; the list stays still",
-    "Home portraits, the Rivals banner and recap, and Highlights clip tags no longer blink when the page updates"
+    "Launch intro: the logo assembles itself when the app opens (ring, cap, then the C), then flies into the top bar as the page rises in. Click or press any key to skip",
+    "Updates at launch: the app checks while the intro plays, installs any update and restarts into it by itself. No more going to Settings (you can turn this off in Settings → Updates)",
+    "First-run setup guide: pick your game, see what Melee Coach found (replays, connect code from Slippi, your main, character icons, clip playback), choose your coaching options, done",
+    "Settings → Updates: Replay intro and Run setup guide again"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

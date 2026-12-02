@@ -157,7 +157,7 @@ async function toggleRail() { cfg = await api.setConfig({ railCollapsed: !cfg.ra
 document.addEventListener("click", (e) => { if (e.target.closest("#burger")) toggleRail(); });
 document.addEventListener("keydown", (e) => { if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); toggleRail(); } });
 function applyGame() {
-  applyRail();
+  applyRail(); try { localStorage.setItem("mcGame", cfg.game || "melee"); } catch {}
   const rv = cfg.game === "rivals";
   $$(".gswitch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.game === (cfg.game || "melee"))));
   $$('.rail [data-view="review"], .rail [data-view="progress"], .rail [data-view="highlights"]').forEach((b) => (b.hidden = false));
@@ -1535,6 +1535,9 @@ function renderSettingsInner() {
       <label class="k" for="urepo">GitHub repository</label><div><input id="urepo" type="text" data-set="updateRepo" value="${esc(cfg.updateRepo || "")}" placeholder="owner/melee-coach" style="width:260px">
         <div class="h">Melee Coach checks this repository's releases every few hours and installs app updates by itself (you'll still see the restart pop-up). Leave empty to turn it off.</div></div>
       <span class="k">Status</span><div id="updStatus" class="sub">${cfg.updateRepo ? "–" : "Off"}</div></div>
+      <label class="k" for="updLaunch">When the app starts</label><div><label class="switch"><input id="updLaunch" type="checkbox" data-set="updateOnLaunch" ${cfg.updateOnLaunch !== false ? "checked" : ""}> Install updates and restart into them</label>
+        <div class="h">Checked while the intro plays. If the check takes longer, you'll get the restart pop-up instead.</div></div>
+      <span class="k">Intro</span><div><button class="btn" data-act="replayIntro">Replay intro</button> <button class="btn" data-act="replayGuide">Run setup guide again</button></div>
       <div style="margin-top:12px"><button class="btn" data-act="checkUpdate" ${cfg.updateRepo ? "" : "disabled"}>Check now</button></div></section>
     <section class="card"><h2>OBS (Rivals 2 clips)</h2><div class="sub" style="margin:4px 0 12px">After each Rivals 2 game, Melee Coach asks OBS to save its replay buffer and attaches the video to that game. In OBS: turn on Tools → WebSocket Server Settings → Enable WebSocket server, and set Settings → Output → Replay Buffer to the length you want (e.g. 300 s for whole games).</div>
       <div class="set">
@@ -1654,6 +1657,8 @@ function bind(el) {
   if ($("#artStatus", el)) artLine(false);
   $$("[data-act=artRescan]", el).forEach((b) => b.onclick = () => artLine(true));
   $$("[data-act=report]", el).forEach((b) => b.onclick = () => showReport());
+  $$("[data-act=replayIntro]", el).forEach((b) => b.onclick = () => Intro.replay(false));
+  $$("[data-act=replayGuide]", el).forEach((b) => b.onclick = () => Intro.replay(true));
   $$("[data-gotab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.gotab; ui.setQ = ""; go("settings"); });
   $$("[data-setuphide]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ setupHidden: { ...(cfg.setupHidden || {}), [b.dataset.setuphide]: true } }); render(); });
   if ($(".setpage", el)) { applySettingsView(el);
@@ -1835,7 +1840,7 @@ api.on("gameStart", () => { liveGame = true;
   if (cfg.focus && cfg.focusVoice !== false && cfg.game !== "rivals") setTimeout(() => say(`Focus: ${metric(cfg.focus.key).name.toLowerCase()}`), 1200); });
 api.on("gameEnd", () => { liveGame = false; setTimeout(() => $("#scout")?.remove(), 15000); api.pendingUpdate().then((u) => u && showUpdate({ state: "ready", ...u })); });
 api.pendingUpdate().then((u) => u && showUpdate({ state: "ready", ...u }));
-api.justUpdated().then((u) => { $(".ver") && ($(".ver").textContent = "v" + u.to); if (u.from) showUpdate({ state: "done", ...u }); });
+(window.__justUpdated = api.justUpdated()).then((u) => { $(".ver") && ($(".ver").textContent = "v" + u.to); if (u.from) showUpdate({ state: "done", ...u }); });
 api.on("clip", (ev) => {
   if (ev.type === "fastOff") return; // the renderer already fell back to normal speed
   if (ev.type === "ffmpeg") { const box = $("#sbImport"); box.hidden = false; $("#sbImportText").textContent = ev.state === "downloading" ? "Downloading video tools (one time, ~30 MB)" : "Recording matches"; $("#sbCount").textContent = ""; return; }
@@ -1942,7 +1947,9 @@ function showWelcome() {
     if (g === "rivals" && !r2) r2 = await api.r2Data(); m.remove(); applyGame(); view = "home"; $$(".rail button").forEach((x) => x.classList.toggle("on", x.dataset.view === view)); render(); });
 }
 (async () => { cfg = await api.config(); preloadSounds(); try { ICONS = (await api.stockIcons()) || {}; } catch {} api.clipCheck().then((c) => { ui.clipOk = !!c?.ok; if (view === "home") render(); }).catch(() => {}); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render();
-  if (!cfg.onboarded) showWelcome(); })();
+  Intro.finish({ first: !cfg.onboarded }); })();
+// failsafe: never leave the intro covering the app if something above went wrong
+setTimeout(() => { const i = $("#intro"); if (i && !i.classList.contains("guide")) { i.remove(); document.body.classList.remove("intro-on"); document.body.classList.add("intro-done"); } }, 15000);
 api.on("r2", async () => { await r2Refresh(); pushMini(); });
 api.on("obs", (r) => { if (!r.ok) alertBar("OBS clip: " + r.error); });
 function alertBar(msg) { const box = $("#sbImport"); box.hidden = false; $("#sbImportText").textContent = msg; $("#sbCount").textContent = ""; $("#sbFill").style.width = "0"; setTimeout(() => { box.hidden = true; }, 6000); }
