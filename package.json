@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,8 +71,10 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Page transitions from the side menu: the current page fades out and the next one rises in, section by section (Melee and Rivals 2)",
-    "Games tab: its data loads during that transition, so the scorecard is usually ready when the page appears; if it takes longer, a ghost of the scorecard shows and fills in from the bottom"
+    "Games page redesign: the header, stock gauges and stats now draw instantly from your game list, so nothing pops in",
+    "The big scorecard grid is now a slim stat strip; click a stat to see this game vs your average, same day and your target, with a drill",
+    "Deeper panels (stock by stock, L-cancel timing, openings, habits) load underneath and rise in",
+    "Rivals 2 Games: the same stat strip, with each number compared to your last tracked games"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

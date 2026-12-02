@@ -34,7 +34,10 @@ function summary(g) {
   let hl = g.highlights; if (!hl) { try { hl = findHighlights(g); } catch { hl = []; } }
   const killedBy = (stocks || []).filter((s) => s.lostBy === "ko").map((s) => s.killMove || "other");
   const killsWith = (conversions || []).filter((c) => c.side === "mine" && c.killed).map((c) => (c.moves && c.moves.length ? c.moves[c.moves.length - 1] : c.opener) || "other");
-  return { ...rest, highlights: hl, killedBy, killsWith };
+  // a light per-stock digest so the Games page can draw the stock gauges without loading the whole game
+  const stockLite = (stocks || []).map((s) => ({ n: s.n, lcOk: (s.landings || []).filter((x) => x.ok).length, lcN: (s.landings || []).length,
+    lostBy: s.lostBy, killMove: s.killMove, dmgDealt: s.dmgDealt, dmgTaken: s.dmgTaken }));
+  return { ...rest, highlights: hl, killedBy, killsWith, stockLite };
 }
 
 module.exports = { Store };

@@ -415,11 +415,11 @@ async function renderGames(el) {
   const pool = byOpp(games);
   if (!pool.length) { ui.opp = null; return renderGames(el); }
   if (!ui.gameId || !pool.some((g) => g.id === ui.gameId)) ui.gameId = pool[0].id;
-  // draw right away: use the full analysis if it's already loaded, otherwise a same-size placeholder that's filled in place
-  const want = ui.gameId;
-  if (!cache.has(want)) await Promise.race([loadGame(want).catch(() => {}), new Promise((r) => setTimeout(r, 220))]);
-  if (view !== "games" || !el.isConnected) return;
-  const full = cache.get(want); const g = full || pool.find((x) => x.id === want);
+  // the top of the page (header, stock gauges, stats) comes from the game list, so it draws instantly;
+  // only the deep panels underneath need the full analysis, and they rise in when it arrives
+  const want = ui.gameId; const g = pool.find((x) => x.id === want);
+  if (ui.stock !== "all" && !cache.has(want)) { await loadGame(want).catch(() => {}); if (view !== "games" || !el.isConnected) return; }
+  const full = cache.get(want);
   const r = record(pool.filter((x) => x.complete !== false));
   el.innerHTML = `<div class="games-layout">
     <aside class="glist"><div class="head"><b>Games</b><span class="sub" style="margin-left:auto">${r.w}W – ${r.l}L</span></div>
@@ -450,56 +450,74 @@ async function renderGames(el) {
             ${mo ? l.map(row).join("") : ""}`; }).join("");
       })()}
       </div></aside>
-    <div class="gdetail"><div class="page">${liveStrip()}${full ? gameDetail(full) : detailSkeleton()}</div></div></div>`;
+    <div class="gdetail"><div class="page">${liveStrip()}${gameTop(g, full)}<div class="gdeep">${full ? gameDeep(full) : detailSkeleton()}</div></div></div></div>`;
   bind(el);
   $$(".grow[data-game]", el).forEach((b) => b.addEventListener("pointerenter", () => { if (!cache.has(b.dataset.game)) loadGame(b.dataset.game).catch(() => {}); }, { once: true }));
   const sel = $(".grow.sel", el); if (sel && !ui._scrolled) { sel.scrollIntoView({ block: "nearest" }); }
   if (!full) { const gFull = await loadGame(want); if (view !== "games" || ui.gameId !== want || !el.isConnected) return;
-    const pg = $(".gdetail .page", el); if (!pg) return; pg.classList.remove("fillin"); pg.innerHTML = `${liveStrip()}${gameDetail(gFull)}`; void pg.offsetWidth; pg.classList.add("fillin"); bind(el); }
+    const dp = $(".gdetail .gdeep", el); if (!dp || !gFull) return; dp.innerHTML = gameDeep(gFull); dp.classList.add("fillin"); bind(el); }
 }
-// ghost of the game page: same shapes as the real header, scorecard and chart, so nothing moves when it fills in
+// ghost for the deep panels while the full game loads: two card shapes below the stats
 function detailSkeleton() {
   const line = (w, h = 12) => `<i class="gh" style="width:${w};height:${h}px"></i>`;
-  return `<div class="ghgauges">${Array.from({ length: 5 }, () => `<div class="ghtile ghg"><i class="gh round" style="width:64px;height:34px;border-radius:34px 34px 0 0"></i>${line("55%", 10)}${line("70%", 9)}</div>`).join("")}</div>
-    <section class="card ghost">${line("150px", 16)}<div class="ghtiles">${Array.from({ length: 9 }, () => `<div class="ghtile">${line("60%", 10)}${line("40%", 22)}${line("55%", 9)}</div>`).join("")}</div></section>
-    <section class="card ghost" style="text-align:center">${line("140px", 16)}<i class="gh" style="display:block;width:100%;height:240px;margin-top:16px"></i></section>`;
+  return `<section class="card ghost">${line("130px", 15)}${line("45%", 10)}${Array.from({ length: 3 }, () => `<i class="gh" style="display:block;width:100%;height:34px;margin-top:10px"></i>`).join("")}</section>
+    <section class="card ghost">${line("120px", 15)}<i class="gh" style="display:block;width:100%;height:150px;margin-top:14px"></i></section>`;
 }
 
-function gameDetail(g) {
-  const stockList = ui.stock === "all" ? g.stocks : g.stocks.filter((s) => s.n === ui.stock);
-  const conv = ui.stock === "all" ? g.conversions : g.conversions.filter((c) => c.stock === ui.stock);
-  const t = totalsFrom(stockList, conv), all = totalsFrom(g.stocks, g.conversions);
+// the averages a game is compared with: your last 20 other games, and the other games that day
+function gameBaselines(g) {
   const recent = games.filter((x) => x.id !== g.id && x.complete !== false).slice(0, 20);
   const avg = metricVals(aggSummaries(recent));
   const sameDay = metricVals(aggSummaries(recent.filter((x) => new Date(x.startedAt).toDateString() === new Date(g.startedAt).toDateString())));
-  const rows = METRICS.map((m) => ({ m, v: m.min(t) ? m.get(t) : null }));
+  return { recent, avg, sameDay };
+}
+function stockFilter(full) {
+  return { stocks: ui.stock === "all" ? full.stocks : full.stocks.filter((s) => s.n === ui.stock),
+    conv: ui.stock === "all" ? full.conversions : full.conversions.filter((c) => c.stock === ui.stock) };
+}
+
+// slim stat strip: one row of numbers with the change vs your average; clicking one explains it underneath
+function statStrip(cells, sel) {
+  return `<div class="sstrip" style="--cols:${Math.ceil(cells.length / 2)}">${cells.map((c) => `<${c.key ? `button data-metric="${c.key}"` : "div"} class="sscell ${c.key && c.key === sel ? "sel" : ""}">
+    <span class="n">${c.name}</span><b class="${c.cls || ""}">${c.val}</b>${c.d != null ? `<span class="d ${c.dCls || ""}">${c.d}</span>` : ""}</${c.key ? "button" : "div"}>`).join("")}</div>`;
+}
+
+function gameTop(g, full) {
+  const { recent, avg, sameDay } = gameBaselines(g);
+  const vals = ui.stock !== "all" && full ? (() => { const f = stockFilter(full); return metricVals(totalsFrom(f.stocks, f.conv)); })() : metricVals(aggSummaries([g]));
   if (!ui.metric || !METRICS.some((m) => m.key === ui.metric)) ui.metric = METRICS[0].key;
-  const focus = rows.find((r) => r.m.key === ui.metric);
-  const cards = [{ n: "all", label: "Whole game", land: all.land, dd: all.dmgDealt, dt: all.dmgTaken }]
-    .concat(g.stocks.map((s) => ({ n: s.n, label: `Stock ${s.n}`, land: s.landings, lost: s.lostBy === "ko" ? s.killMove || "KO" : null, dd: s.dmgDealt, dt: s.dmgTaken })));
-  const worst = Math.min(...g.stocks.map((s) => pct(s.landings.filter((x) => x.ok).length, s.landings.length) ?? 101));
+  const lite = g.stockLite || (full ? full.stocks.map((s) => ({ n: s.n, lcOk: s.landings.filter((x) => x.ok).length, lcN: s.landings.length, lostBy: s.lostBy, killMove: s.killMove, dmgDealt: s.dmgDealt, dmgTaken: s.dmgTaken })) : []);
+  const sum = (k) => lite.reduce((a, s) => a + (s[k] || 0), 0);
+  const cards = [{ n: "all", label: "Whole game", ok: lite.length ? sum("lcOk") : g.totals?.lcOk || 0, nl: lite.length ? sum("lcN") : g.totals?.lcTotal || 0, dd: sum("dmgDealt"), dt: sum("dmgTaken") }]
+    .concat(lite.map((s) => ({ n: s.n, label: `Stock ${s.n}`, ok: s.lcOk, nl: s.lcN, lost: s.lostBy === "ko" ? s.killMove || "KO" : null, dd: s.dmgDealt, dt: s.dmgTaken })));
+  const worst = Math.min(...lite.map((s) => pct(s.lcOk, s.lcN) ?? 101));
+  const cells = METRICS.map((m) => { const v = vals[m.key], a = avg[m.key]; const d = v == null || a == null ? null : +(v - a).toFixed(1);
+    const better = d == null || d === 0 ? null : (m.good === "up") === d > 0;
+    return { key: m.key, name: m.name, val: fmt(v, m.unit), cls: tone(m, v), d: d == null ? "no data" : d === 0 ? "= avg" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}${m.unit}`, dCls: better == null ? "" : better ? "up" : "down" }; });
+  const m = METRICS.find((x) => x.key === ui.metric), v = vals[m.key];
   return `
     <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><h1 style="margin:0;font-size:20px">${esc(g.myChar)} vs ${esc(g.oppChar)}</h1>
-      <span class="res ${g.result}">${g.result.toUpperCase()}</span>
+      <span class="res ${g.result}">${String(g.result || "").toUpperCase()}</span>
       <span class="sub">${esc(g.stage)} · ${dur(g.durationFrames)} · ${when(g.startedAt)}${g.oppCode ? " · " + esc(g.oppCode) : ""}${g.complete === false ? " · ended early" : ""}</span>
       ${g.file ? `<button class="linkbtn" style="margin-left:auto" data-replay="${esc(g.file)}">Show replay file</button>` : ""}</div>
-    <div class="stocks">${cards.map((c) => { const v = pct(c.land.filter((x) => x.ok).length, c.land.length);
-      const tn = v === null ? "muted" : v >= 60 ? "good" : v >= 35 ? "mid" : "bad";
+    <div class="stocks">${cards.map((c) => { const p = pct(c.ok, c.nl);
+      const tn = p === null ? "muted" : p >= 60 ? "good" : p >= 35 ? "mid" : "bad";
       return `<button class="scard ${ui.stock === c.n ? "sel" : ""}" data-stock="${c.n}">
-        ${c.n !== "all" && v === worst && g.stocks.length > 1 ? '<span style="position:absolute;top:8px;right:8px;width:16px;height:16px;border-radius:50%;background:rgba(239,100,97,.2);color:var(--red);font-size:11px;line-height:16px">!</span>' : ""}
-        ${gauge(v, toneColor[tn])}<div class="t">${c.label}</div>
-        <div class="d">${c.n === "all" ? `${c.land.length} landings` : c.lost ? `Lost to ${esc(c.lost)}` : "Survived"}</div>
+        ${c.n !== "all" && p === worst && lite.length > 1 ? '<span style="position:absolute;top:8px;right:8px;width:16px;height:16px;border-radius:50%;background:rgba(239,100,97,.2);color:var(--red);font-size:11px;line-height:16px">!</span>' : ""}
+        ${gauge(p, toneColor[tn])}<div class="t">${c.label}</div>
+        <div class="d">${c.n === "all" ? `${c.nl} landings` : c.lost ? `Lost to ${esc(c.lost)}` : "Survived"}</div>
         <div class="d">+${c.dd}% / −${c.dt}%</div></button>`; }).join("")}</div>
-    <section class="card"><div class="card-head"><h2>Scorecard</h2><span class="sub">the same ${METRICS.length} stats for every game · vs your last ${recent.length} games</span></div>
-      <div class="scorecard">${rows.map((r) => { const a = avg[r.m.key]; const d = r.v == null || a == null ? null : +(r.v - a).toFixed(1);
-        const better = d == null || d === 0 ? null : (r.m.good === "up") === d > 0;
-        return `<button class="sc ${r.m.key === ui.metric ? "sel" : ""}" data-metric="${r.m.key}"><span class="n">${r.m.name}</span>
-          <b class="${tone(r.m, r.v)}">${fmt(r.v, r.m.unit)}</b>
-          <span class="d ${better == null ? "" : better ? "up" : "down"}">${d == null ? "no data" : d === 0 ? "= your average" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}${r.m.unit} vs avg`}</span></button>`; }).join("")}</div></section>
-    ${focus ? `<section class="card"><h3 class="ptitle">${focus.m.name}</h3><div class="why">${focus.m.why}</div><div class="tablewrap">
-      <table><tr><th>Stat</th><th>${ui.stock === "all" ? "This game" : "Stock " + ui.stock}</th><th>Your average <span class="sub">(last ${recent.length})</span></th><th>Same day</th><th>Target</th></tr>
-      ${rows.map((r) => `<tr class="${r.m.key === ui.metric ? "hl" : ""}"><td>${r.m.name}</td><td class="${tone(r.m, r.v)}"><b>${fmt(r.v, r.m.unit)}</b></td>
-        <td>${fmt(avg[r.m.key], r.m.unit)}</td><td>${fmt(sameDay[r.m.key], r.m.unit)}</td><td class="muted">${r.m.good === "up" ? "≥" : "≤"} ${target(r.m)}${r.m.unit}</td></tr>`).join("")}</table></div></section>` : ""}
+    <section class="card sscard"><div class="card-head"><h2>${ui.stock === "all" ? "This game" : "Stock " + ui.stock}</h2><span class="sub">▲▼ vs your last ${recent.length} games · click a stat for details</span></div>
+      ${statStrip(cells, ui.metric)}
+      <div class="ssfocus"><b>${m.name}</b>
+        <span>this ${ui.stock === "all" ? "game" : "stock"} <b class="${tone(m, v)}">${fmt(v, m.unit)}</b></span><span>your average <b>${fmt(avg[m.key], m.unit)}</b></span>
+        <span>same day <b>${fmt(sameDay[m.key], m.unit)}</b></span><span>target <b>${m.good === "up" ? "≥" : "≤"} ${target(m)}${m.unit}</b></span>
+        <div class="why">${m.why}${m.drill ? ` <span class="sub">${m.drill}</span>` : ""}</div></div></section>`;
+}
+
+function gameDeep(g) {
+  const f = stockFilter(g); const t = totalsFrom(f.stocks, f.conv);
+  return `
     ${ui.stock === "all" ? stockStory(g) : ""}
     ${(g.moments || []).length && ui.stock === "all" ? `<section class="card"><h3 class="ptitle">Moments in this game</h3><div class="why">Mistakes the opponent punished.</div>
       ${g.moments.map((m) => `<button class="story" data-moment="${esc(m.gameId)}|${m.frame}|${m.type}"><span class="tag ${sevTag(m)}">${esc(m.tag)}</span><span><b>${esc(m.title)}</b> <span class="sub">· ${m.time}</span></span></button>`).join("")}</section>` : ""}

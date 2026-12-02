@@ -248,7 +248,6 @@ function renderR2Games() {
   const resBadge = (g) => g.result === "win" ? `<span class="res w">W</span>` : g.result === "loss" ? `<span class="res l">L</span>` : `<span class="res" title="${g.endedEarly ? "Left early: not counted" : "No result"}">–</span>`;
   const rec = (l) => `${l.filter((g) => g.result === "win").length}–${l.filter((g) => g.result === "loss").length}`;
   const st = cur?.stats;
-  const tile = (label, val, sub) => `<div class="stat"><label>${label}</label><b>${val}</b><span>${sub || ""}</span></div>`;
   return `<div class="games-layout">
     <aside class="glist"><div class="head"><b>Games</b><span class="sub" style="margin-left:auto">${gs.length}</span></div>
       <div class="rows">${months.map(({ m, l }) => { const open = ui.r2mon.has(m);
@@ -263,11 +262,21 @@ function renderR2Games() {
         <span class="end" style="display:flex;gap:8px">${cur.clip ? `<button class="btn primary" data-clipfile="${esc(cur.clip)}" data-title="${esc(`${cur.me?.name || ""} vs ${cur.opp?.name || ""}`)}">▶ Watch clip</button>` : ""}
           <button class="btn" data-r2hide="${esc(cur.id)}" title="Hide this from your history (e.g. a training session)">Hide game</button></span></div>
         ${cur.endedEarly ? `<div class="sub" style="margin-top:10px">Someone left before the last stock, so this game doesn't count as a win or loss.</div>` : ""}</section>
-      ${st ? `<section class="card"><div class="card-head"><h2>This game</h2><span class="sub">from the game's stats</span></div><div class="stats" style="margin-top:12px">
-        ${tile("KO / deaths", `${st.kos} / ${st.deaths}`, st.deaths ? `${(st.kos / st.deaths).toFixed(2)} K/D` : "no deaths")}
-        ${tile("Damage", Math.round(st.dmgDealt) + "%", `${Math.round(st.dmgTaken)}% taken`)}
-        ${tile("Parries", st.parryTry ? `${st.parryOk}/${st.parryTry}` : "–", st.parryTry ? Math.round((100 * st.parryOk) / st.parryTry) + "% landed" : "none tried")}
-        ${tile("Grabs", st.grabTry ? `${st.grabOk}/${st.grabTry}` : "–", st.grabTry ? Math.round((100 * st.grabOk) / st.grabTry) + "% landed" : "none tried")}</div></section>`
+      ${st ? (() => {
+        // same slim strip as Melee's Games page: this game's numbers and the change vs your last 20 tracked games
+        const prev = gs.filter((g) => g.id !== cur.id && g.stats).slice(0, 20);
+        const avgOf = (f) => { const v = prev.map((g) => f(g.stats)).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+        const rate = (ok, n) => (n ? (100 * ok) / n : null);
+        const cell = (name, f, unit, good, show) => { const v = f(st), a = avgOf(f); const d = v == null || a == null ? null : +(v - a).toFixed(unit === "%" ? 0 : 1);
+          const better = d == null || d === 0 ? null : (good === "up") === d > 0;
+          return { name, val: show ? show(st) : v == null ? "–" : (unit === "%" ? Math.round(v) : +v.toFixed(2)) + unit, d: d == null ? (prev.length ? "no data" : null) : d === 0 ? "= avg" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}${unit}`, dCls: better == null ? "" : better ? "up" : "down" }; };
+        return `<section class="card sscard"><div class="card-head"><h2>This game</h2><span class="sub">${prev.length ? `▲▼ vs your last ${prev.length} tracked games` : "from the game's stats"}</span></div>
+        ${statStrip([
+          cell("KOs", (x) => x.kos, "", "up"), cell("Deaths", (x) => x.deaths, "", "down"),
+          cell("K/D", (x) => (x.deaths ? x.kos / x.deaths : null), "", "up", (x) => (x.deaths ? (x.kos / x.deaths).toFixed(2) : "no deaths")),
+          cell("Damage dealt", (x) => x.dmgDealt, "%", "up"), cell("Damage taken", (x) => x.dmgTaken, "%", "down"),
+          cell("Parries", (x) => rate(x.parryOk, x.parryTry), "%", "up", (x) => (x.parryTry ? `${x.parryOk}/${x.parryTry}` : "–")),
+          cell("Grabs", (x) => rate(x.grabOk, x.grabTry), "%", "up", (x) => (x.grabTry ? `${x.grabOk}/${x.grabTry}` : "–"))])}</section>`; })()
       : `<div class="card empty">Detailed stats come from games played while Melee Coach is open.</div>`}
       ${cur.opp ? `<section class="card"><div class="card-head">${r2chip(cur.opp, 26)}<h2>Vs ${esc(cur.opp.name)}</h2><button class="linkbtn end" data-r2mugo="${esc(cur.opp.name)}">Matchup →</button></div>
         <div class="sub" style="margin-top:8px">${(() => { const l = gs.filter((g) => g.opp?.name === cur.opp.name); return `${l.length} game${l.length === 1 ? "" : "s"} · ${rec(l)}`; })()}${(cfg.r2Notes || {})[cur.opp.name] ? ` · your notes: ${esc((cfg.r2Notes || {})[cur.opp.name])}` : ""}</div></section>` : ""}

@@ -977,3 +977,20 @@ body.theme-rivals .gswitch.has-ind .seg-ind { background: linear-gradient(90deg,
 .ghtile.ghg { align-items: center; padding: 16px 10px; min-height: 128px; justify-content: center; }
 .ghtiles .ghtile { min-height: 82px; }
 .ghtiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } @container content (max-width: 900px) { .ghtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ghgauges { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Games: instant top + deep panels */
+.gdeep { display: flex; flex-direction: column; gap: 18px; }
+.sscard { padding-bottom: 14px; }
+.sstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel2); }
+.sscell { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px 10px; text-align: left; background: none; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; color: inherit; font: inherit; min-width: 0; position: relative; transition: background .15s; }
+button.sscell { cursor: pointer; } button.sscell:hover { background: rgba(255,255,255,.035); }
+.sscell .n { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sscell b { font-size: 18px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.sscell .d { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; } .sscell .d.up { color: var(--teal); } .sscell .d.down { color: var(--red); }
+.sscell.sel { background: var(--teal-bg); } .sscell.sel::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 2px; background: var(--teal); }
+body.theme-melee .sscell.sel, body.theme-rivals .sscell.sel { background: color-mix(in srgb, var(--acc) 14%, transparent); } body.theme-melee .sscell.sel::after, body.theme-rivals .sscell.sel::after { background: var(--acc); }
+.ssfocus { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.ssfocus > b { color: var(--text, #fff); font-size: 14px; } .ssfocus span b { color: var(--text, #fff); font-variant-numeric: tabular-nums; } .ssfocus span b.good { color: var(--teal); } .ssfocus span b.mid { color: var(--yellow); } .ssfocus span b.bad { color: var(--red); }
+.ssfocus .why { flex-basis: 100%; margin: 0; }
+.ssfocus .why { text-align: left; }
+.sstrip { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); }
+@container content (max-width: 1000px) { .sstrip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
