@@ -57,7 +57,7 @@ class GameCoach {
       myChar: CHAR[me.characterId] || "?", oppChar: CHAR[opp.characterId] || "?",
       myCode: me.connectCode || null, oppCode: opp.connectCode || null,
       myName: me.displayName || me.nametag || null, myColor: me.characterColor ?? null,
-      oppName: opp.displayName || opp.nametag || null, online: !!opp.connectCode, vsCpu: opp.type === 1,
+      oppName: opp.displayName || opp.nametag || null, oppColor: opp.characterColor ?? null, online: !!opp.connectCode, vsCpu: opp.type === 1,
     };
     this.my = new Side(); this.op = new Side();
     this.frameNo = 0; this.lastFrame = null;

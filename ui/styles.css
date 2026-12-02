@@ -1039,3 +1039,9 @@ body.theme-melee .sscell.sel, body.theme-rivals .sscell.sel { background: color-
 .gdbody.dswap > * { animation: swapIn .2s ease-out both; }
 @media (prefers-reduced-motion: reduce) { #gdrawer, #gscrim { transition: none; } .gsbody, .gdbody.dswap > * { animation: none; } }
 .gpage .pagehead { display: flex; align-items: flex-end; gap: 16px; } .gpage .pagehead .end { margin-left: auto; } .gtable { --gcols-time: 1; } .gsorted ~ .grow2 > span:nth-child(4) { white-space: nowrap; }
+/* character head icons (from the player's Slippi Launcher install) */
+.chip.ico { background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.10), rgba(255,255,255,.02) 70%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); overflow: hidden; }
+.chip.ico img { width: 108%; height: 108%; object-fit: contain; image-rendering: auto; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+body.theme-melee .chip.ico { box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 2px 4px rgba(0,0,0,.35); }
+.vsheads { display: inline-flex; align-items: center; gap: 6px; } .vsheads small { color: var(--muted); font-size: 11px; font-weight: 700; }
+.gsopp .chip.ico { margin-right: -4px; }

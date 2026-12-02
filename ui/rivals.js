@@ -264,7 +264,7 @@ function renderR2Games() {
     flat = `<div class="gsorted sub">Sorted by ${esc(R2_COLS.find((c) => c.k === k)?.label || k)} · all ${l.length} games <button class="linkbtn" data-r2sortclear>Back to sessions</button></div>${l.slice(0, 300).map((g) => r2Row(g, true)).join("")}`; }
   const sess = ss.slice(0, ui.r2sShow).map((s) => { const open = ui.r2sOpen.has(s.start); const desc = [...s.games].reverse();
     return sessHead(s, open, "data-r2sess", { chip: (o) => r2chip(s.games.find((g) => g.opp?.name === o)?.opp, 20), trend: s.games.length > 1 ? `<small>Damage</small>${spark(s.games.map((g) => g.stats ? g.stats.dmgDealt : null))}` : "" })
-      + (open ? `<div class="gsbody">${desc.map(r2Row).join("")}</div>` : ""); }).join("")
+      + (open ? `<div class="gsbody">${desc.map((g) => r2Row(g)).join("")}</div>` : ""); }).join("")
     + (ss.length > ui.r2sShow ? `<button class="gmore" data-r2smore>Show older sessions (${ss.length - ui.r2sShow} more)</button>` : "");
   if (ui.r2open) setTimeout(() => openR2Game(ui.r2game, { keepIfOpen: true }));
   return `<div class="page gpage"><div class="pagehead"><div><h1>Games</h1><div class="sub">${gs.length} games · ${rec(gs)} · grouped by session</div></div></div>

@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,10 +71,10 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "New Games tab: every game is a row in a table, grouped by session (a night of play), with your record, the opponents you played and a trend line for each session",
-    "Stats are color-coded columns; click a column header to sort all your games by it (e.g. your worst L-cancel games), click again to flip, again to go back to sessions",
-    "Click a game and its full breakdown slides in from the right. Use ↑/↓ to move between games and Esc to close",
-    "Rivals 2 Games gets the same table and drawer (KOs, deaths, damage dealt and taken, parries)"
+    "Character head icons on the Games, Review and Matchups tabs (and Home, Highlights, scouting): read from your own Slippi Launcher install, nothing bundled. Without Slippi Launcher, the letter badges stay",
+    "Each game shows the costume that was actually used: yours now, and your opponent's for games played from this version on",
+    "The game drawer header shows both characters' heads",
+    "Fix: rows inside a session no longer show the date"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

@@ -11,7 +11,12 @@ const CHIP = { Falcon:"#e85d3a", Fox:"#d8a24a", Falco:"#5b8def", Marth:"#6c74d9"
   Pikachu:"#f4d44d", Yoshi:"#7ed46c", DK:"#a67445", Link:"#79b86a", "Young Link":"#9ad08a", Roy:"#d9645a", Mewtwo:"#b49ad6",
   "Game & Watch":"#bbbbbb", Ness:"#e06b6b", Kirby:"#f4a8c8", Bowser:"#8fbf5a", Pichu:"#f6dd73" };
 const initials = (n) => (n || "?").split(/[\s&]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-const chip = (name, size = 30) => `<span class="chip" style="width:${size}px;height:${size}px;background:${CHIP[name] || "#999"}">${esc(initials(name))}</span>`;
+// character head: Slippi Launcher's stock icon (in that costume) when it's installed, otherwise a colored letter badge
+const CHAR_IDS = ["Falcon","DK","Fox","Game & Watch","Kirby","Bowser","Link","Luigi","Mario","Marth","Mewtwo","Ness","Peach","Pikachu","Ice Climbers","Puff","Samus","Yoshi","Zelda","Sheik","Falco","Young Link","Doc","Roy","Pichu","Ganon"];
+let ICONS = {};
+const chip = (name, size = 30, costume) => { const id = CHAR_IDS.indexOf(name); const src = id >= 0 && cfg.stockIcons !== false && (ICONS[`${id}-${costume ?? 0}`] || ICONS[`${id}-0`]);
+  return src ? `<span class="chip ico" style="width:${size}px;height:${size}px" title="${esc(name)}"><img src="${src}" alt="${esc(name)}" draggable="false"></span>`
+    : `<span class="chip" style="width:${size}px;height:${size}px;background:${CHIP[name] || "#999"}">${esc(initials(name))}</span>`; };
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : null);
 const fmt = (v, unit = "") => (v === null || v === undefined || Number.isNaN(v) ? "–" : `${v}${unit}`);
 const dur = (f) => { const s = Math.round(f / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -234,11 +239,11 @@ function homeHero() {
       <div class="hero-grid">
         <div class="stat hero-rec"><label>Record as ${esc(main)}</label><b>${all.w}–${all.l}</b><span>${fmt(winp(all), "%")} wins · last 50: ${recent.w}–${recent.l}</span></div>
         ${latest ? `<button class="hero-card" data-game="${esc(latest.id)}"><div class="eyebrow">Latest match</div>
-          <div class="hl-row">${chip(latest.oppChar, 34)}<div style="min-width:0"><b>vs ${esc(latest.oppChar)}</b> <span class="res ${latest.result}">${latest.result === "win" ? "W" : latest.result === "loss" ? "L" : "–"}</span>
+          <div class="hl-row">${chip(latest.oppChar, 34, latest.oppColor)}<div style="min-width:0"><b>vs ${esc(latest.oppChar)}</b> <span class="res ${latest.result}">${latest.result === "win" ? "W" : latest.result === "loss" ? "L" : "–"}</span>
             <div class="sub">${esc(latest.stage)} · ${dur(latest.durationFrames || 0)} · ${when(latest.startedAt)}</div></div></div>
           <div class="gmini"><span>L-cancels ${fmt(lv.lc, "%")}</span><span>Missed techs ${fmt(lv.tech, "%")}</span><span>Openings/kill ${fmt(lv.opk, "")}</span></div></button>` : ""}
         <div class="hero-card hero-hl"><div class="card-head"><div class="eyebrow">Highlights</div><button class="linkbtn end" data-go="highlights">All →</button></div>
-          ${hls.length ? hls.map((h) => `<button class="hl-row" data-hlgo="${esc(h.g.id)}|${h.frame}">${chip(h.g.oppChar, 26)}<span style="min-width:0;flex:1"><b>${esc(h.title)}</b><span class="sub" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ${esc(h.g.oppChar)} · ${esc(h.detail || "")}</span></span></button>`).join("")
+          ${hls.length ? hls.map((h) => `<button class="hl-row" data-hlgo="${esc(h.g.id)}|${h.frame}">${chip(h.g.oppChar, 26, h.g.oppColor)}<span style="min-width:0;flex:1"><b>${esc(h.title)}</b><span class="sub" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ${esc(h.g.oppChar)} · ${esc(h.detail || "")}</span></span></button>`).join("")
             : `<div class="sub" style="margin-top:6px">Your best plays show up here.</div>`}</div>
       </div>
     </div></section>`;
@@ -359,7 +364,7 @@ function renderHome() {
     </div>
 
     <section class="card"><div class="card-head"><h2>Recent games</h2><button class="linkbtn end" data-go="games">All games →</button></div>
-      <div class="strip" style="margin-top:12px">${games.slice(0, 8).map((g) => `<button class="gchip" data-game="${esc(g.id)}">${chip(g.oppChar)}
+      <div class="strip" style="margin-top:12px">${games.slice(0, 8).map((g) => `<button class="gchip" data-game="${esc(g.id)}">${chip(g.oppChar, 30, g.oppColor)}
         <span style="min-width:0"><span style="display:block">${esc(g.oppChar)} <span class="res ${g.result}">${g.result === "win" ? "W" : g.result === "loss" ? "L" : "–"}</span></span>
         <span class="sub" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.stage)} · LC ${fmt(pct(g.totals.lcOk, g.totals.lcTotal), "%")}</span></span></button>`).join("")}</div>
     </section>
@@ -434,7 +439,7 @@ function meleeRow(x, dated) {
   const cell = (k) => { const m = metric(k), val = v[k]; return `<span class="num"><i class="gv ${val == null ? "muted" : tone(m, val)}">${fmt(val, m.unit)}</i></span>`; };
   return `<button class="grow2 ${ui.gameOpen && x.id === ui.gameId ? "sel" : ""}" data-grow="${esc(x.id)}" role="row">
     <span><b class="rpill ${x.result}">${x.result === "win" ? "W" : x.result === "loss" ? "L" : "–"}</b></span>
-    <span class="gopp">${chip(x.oppChar, 28)}<span class="who"><b>${esc(x.oppChar)}</b>${x.oppCode ? `<small>${esc(x.oppCode)}</small>` : ""}</span></span>
+    <span class="gopp">${chip(x.oppChar, 28, x.oppColor)}<span class="who"><b>${esc(x.oppChar)}</b>${x.oppCode ? `<small>${esc(x.oppCode)}</small>` : ""}</span></span>
     <span class="hn sub ell">${esc(x.stage || "")}</span><span class="sub">${dated ? new Date(x.startedAt).toLocaleDateString([], { month: "short", day: "numeric" }) + ", " : ""}${clock(x.startedAt)}</span><span class="hn sub">${dur(x.durationFrames)}</span>
     ${["lc", "tech", "opk", "dpo", "neutral"].map(cell).join("")}</button>`;
 }
@@ -461,7 +466,7 @@ function renderGames(el) {
     flat = `<div class="gsorted sub">Sorted by ${esc(MELEE_COLS().find((c) => c.k === k)?.label || k)} · all ${l.length} games <button class="linkbtn" data-gsortclear>Back to sessions</button></div>${l.slice(0, 300).map((g) => meleeRow(g, true)).join("")}`; }
   const sess = ss.slice(0, ui.gsShow).map((s) => { const open = ui.gsOpen.has(s.start); const desc = [...s.games].reverse();
     return sessHead(s, open, "data-gsess", { chip: (o) => chip(o, 20), trend: s.games.length > 1 ? `<small>L-cancel</small>${spark(s.games.map((g) => metricVals(aggSummaries([g])).lc))}` : "" })
-      + (open ? `<div class="gsbody">${desc.map(meleeRow).join("")}</div>` : ""); }).join("")
+      + (open ? `<div class="gsbody">${desc.map((g) => meleeRow(g)).join("")}</div>` : ""); }).join("")
     + (ss.length > ui.gsShow ? `<button class="gmore" data-gsmore>Show older sessions (${ss.length - ui.gsShow} more)</button>` : "");
   el.innerHTML = `<div class="page gpage">${liveStrip()}
     <div class="pagehead"><div><h1>Games</h1><div class="sub">${pool.length} games · ${r.w}W – ${r.l}L · grouped by session</div></div><span class="end">${oppSelect()}</span></div>
@@ -562,7 +567,7 @@ function gameTop(g, full) {
     return { key: m.key, name: m.name, val: fmt(v, m.unit), cls: tone(m, v), d: d == null ? "no data" : d === 0 ? "= avg" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}${m.unit}`, dCls: better == null ? "" : better ? "up" : "down" }; });
   const m = METRICS.find((x) => x.key === ui.metric), v = vals[m.key];
   return `
-    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><h1 style="margin:0;font-size:20px">${esc(g.myChar)} vs ${esc(g.oppChar)}</h1>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span class="vsheads">${chip(g.myChar, 40, g.myColor)}<small>vs</small>${chip(g.oppChar, 40, g.oppColor)}</span><h1 style="margin:0;font-size:20px">${esc(g.myChar)} vs ${esc(g.oppChar)}</h1>
       <span class="res ${g.result}">${String(g.result || "").toUpperCase()}</span>
       <span class="sub">${esc(g.stage)} · ${dur(g.durationFrames)} · ${when(g.startedAt)}${g.oppCode ? " · " + esc(g.oppCode) : ""}${g.complete === false ? " · ended early" : ""}</span>
       ${g.file ? `<button class="linkbtn" style="margin-left:auto" data-replay="${esc(g.file)}">Show replay file</button>` : ""}</div>
@@ -755,7 +760,7 @@ function renderReview() {
     <div class="gdetail"><div class="page rvpage">${liveStrip()}
     ${!sum ? `<div class="card empty">No matches yet.</div>` : `
       <section class="card rvplayer">
-        <div class="card-head">${chip(sum.oppChar, 30)}<div style="min-width:0"><b style="font-size:15px">Match ${idx + 1} of ${gs.length} · vs ${esc(sum.oppChar)}</b>
+        <div class="card-head">${chip(sum.oppChar, 30, sum.oppColor)}<div style="min-width:0"><b style="font-size:15px">Match ${idx + 1} of ${gs.length} · vs ${esc(sum.oppChar)}</b>
             <div class="sub">${day(sum.startedAt)}, ${clock(sum.startedAt)} · ${esc(sum.stage)} · ${dur(sum.durationFrames || 0)} · ${sum.result === "win" ? "won" : sum.result === "loss" ? "lost" : "unfinished"} ${sum.endStocks ? `${sum.endStocks.me ?? "–"}–${sum.endStocks.opp ?? "–"}` : ""}</div></div>
           <span class="end" style="display:flex;gap:6px;align-items:center">
             <button class="btn icon" data-gstep="-1" ${idx <= 0 ? "disabled" : ""} aria-label="Previous match" title="Previous match in this session">‹</button>
@@ -801,7 +806,7 @@ function reviewNav(sessList, sum) {
         return `<div class="rsess ${x.start === ui.session ? "cur" : ""}"><span>${day(x.start)} · ${clock(x.start)}</span><span class="sub">${gs.length} · ${rec(gs)}</span></div>
           ${gs.slice().reverse().map((g) => { const t = g.totals || {}; const lcm = (t.lcTotal || 0) - (t.lcOk || 0);
             return `<button class="grow ${sum && g.id === sum.id ? "sel" : ""}" data-rgame="${esc(g.id)}" data-rsess="${esc(x.start)}">
-              ${chip(g.oppChar, 34)}
+              ${chip(g.oppChar, 34, g.oppColor)}
               <span class="who"><div>vs ${esc(g.oppChar)}${g.oppCode ? ` <span class="sub">${esc(g.oppCode)}</span>` : ""}</div>
                 <div class="sub">#${gs.indexOf(g) + 1} · ${clock(g.startedAt)} · ${esc(g.stage)}</div>
                 <div class="gcounts"><span title="Missed L-cancels"><i style="background:${EV.lcancel.color}"></i>${lcm}</span><span title="Missed techs"><i style="background:${EV.tech.color}"></i>${t.missedTechs || 0}</span><span class="vid" data-vid="${esc(g.id)}" title="Full match recorded"></span></div></span>
@@ -1137,7 +1142,7 @@ function hlItem(h, big) {
   return `<article class="hlitem ${big ? "big" : ""}" style="--k:${HL_COLOR[k] || "var(--teal)"}">
     <div class="hlmeta"><span class="hlkind">${esc(hlTag(h))}</span><span class="hlclip" data-hlclip="${esc(h.g.id)}|${h.frame}" hidden>● clip ready</span><span class="sub end">${big ? day(h.g.startedAt) + " · " : ""}${clock(h.g.startedAt)}</span></div>
     <b class="hlt">${esc(h.title)}</b>${h.detail ? `<p class="sub">${esc(h.detail)}</p>` : ""}
-    <div class="hlfoot">${chip(h.g.oppChar, 22)}<span class="sub">vs ${esc(h.g.oppChar)} · ${esc(h.g.stage)}${watch ? ` · ${ftime(h.frame)}` : ""}</span>
+    <div class="hlfoot">${chip(h.g.oppChar, 22, h.g.oppColor)}<span class="sub">vs ${esc(h.g.oppChar)} · ${esc(h.g.stage)}${watch ? ` · ${ftime(h.frame)}` : ""}</span>
       ${watch ? `<button class="btn primary end" data-hl="${esc(h.g.id)}|${h.frame}">▶ Watch</button>` : `<button class="btn end" data-hlgame="${esc(h.g.id)}">Open match</button>`}</div></article>`;
 }
 function hlToolbar(counts, kinds) {
@@ -1767,9 +1772,9 @@ function showScout(sc) {
   $("#scout")?.remove(); if (!sc) return;
   const m = sc.meta, name = m.oppName || m.oppCode;
   const el = document.createElement("aside"); el.id = "scout"; el.className = "scout"; el.setAttribute("aria-live", "polite");
-  el.innerHTML = sc.first ? `<div class="card-head">${chip(m.oppChar, 30)}<div><div class="eyebrow">Scouting</div><b>First game vs ${esc(name)}</b></div><button class="toast-x end" aria-label="Close">×</button></div>
+  el.innerHTML = sc.first ? `<div class="card-head">${chip(m.oppChar, 30, m.oppColor)}<div><div class="eyebrow">Scouting</div><b>First game vs ${esc(name)}</b></div><button class="toast-x end" aria-label="Close">×</button></div>
       <div class="sub" style="margin-top:6px">${esc(m.oppCode)} · ${esc(m.oppChar)}. Melee Coach starts learning their habits this game.</div>`
-    : `<div class="card-head">${chip(m.oppChar, 30)}<div style="min-width:0"><div class="eyebrow">Scouting · ${sc.n} game${sc.n === 1 ? "" : "s"} before</div><b>vs ${esc(name)}</b> <span class="sub">${esc(m.oppCode)}</span></div><button class="toast-x end" aria-label="Close">×</button></div>
+    : `<div class="card-head">${chip(m.oppChar, 30, m.oppColor)}<div style="min-width:0"><div class="eyebrow">Scouting · ${sc.n} game${sc.n === 1 ? "" : "s"} before</div><b>vs ${esc(name)}</b> <span class="sub">${esc(m.oppCode)}</span></div><button class="toast-x end" aria-label="Close">×</button></div>
       <div class="scout-rec"><div><b style="color:${sc.r.w >= sc.r.l ? "var(--teal)" : "var(--red)"}">${sc.r.w}–${sc.r.l}</b><span class="sub">overall</span></div>
         ${sc.rc.w + sc.rc.l && sc.rc.w + sc.rc.l !== sc.r.w + sc.r.l ? `<div><b>${sc.rc.w}–${sc.rc.l}</b><span class="sub">vs their ${esc(m.oppChar)}</span></div>` : ""}<div><b>${esc(day(sc.last))}</b><span class="sub">last played</span></div></div>
       ${sc.reads.length ? `<ul class="tips mine">${sc.reads.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="sub" style="margin-top:8px">Not enough games for reads yet.</div>`}
@@ -1896,7 +1901,7 @@ function showWelcome() {
   $$("[data-wgame]", m).forEach((b) => b.onclick = async () => { const g = b.dataset.wgame; cfg = await api.setConfig({ onboarded: true, game: g });
     if (g === "rivals" && !r2) r2 = await api.r2Data(); m.remove(); applyGame(); view = "home"; $$(".rail button").forEach((x) => x.classList.toggle("on", x.dataset.view === view)); render(); });
 }
-(async () => { cfg = await api.config(); preloadSounds(); api.clipCheck().then((c) => { ui.clipOk = !!c?.ok; if (view === "home") render(); }).catch(() => {}); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render();
+(async () => { cfg = await api.config(); preloadSounds(); try { ICONS = (await api.stockIcons()) || {}; } catch {} api.clipCheck().then((c) => { ui.clipOk = !!c?.ok; if (view === "home") render(); }).catch(() => {}); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render();
   if (!cfg.onboarded) showWelcome(); })();
 api.on("r2", async () => { await r2Refresh(); pushMini(); });
 api.on("obs", (r) => { if (!r.ok) alertBar("OBS clip: " + r.error); });

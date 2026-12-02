@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("coach", {
   pickIso: () => ipcRenderer.invoke("pickIso"),
   pickArt: (char) => ipcRenderer.invoke("pickArt", char),
   clearArt: (char) => ipcRenderer.invoke("clearArt", char),
+  stockIcons: () => ipcRenderer.invoke("stockIcons"),
   charArt: (char, index) => ipcRenderer.invoke("charArt", { char, index }),
   checkUpdate: () => ipcRenderer.invoke("checkUpdate"),
   openExternal: (u) => ipcRenderer.invoke("openExternal", u),

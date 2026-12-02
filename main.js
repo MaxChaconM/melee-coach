@@ -363,6 +363,21 @@ async function checkGithubUpdate(manual) {
     return r;
   } catch (e) { console.log("[update]", e.message); return { state: "error", error: e.message }; }
 }
+// Character head icons: Slippi Launcher keeps its stock icons as plain PNGs (stock-icon-<char>-<costume>.png) in its
+// install folder; we read them from the player's own install at runtime. Nothing is bundled; without it the UI shows letters.
+let stockIconCache = null;
+ipcMain.handle("stockIcons", () => {
+  if (stockIconCache) return stockIconCache;
+  const la = process.env.LOCALAPPDATA || "";
+  const dirs = [cfg.slippiLauncherPath, path.join(la, "Programs", "slippi-launcher"), path.join(la, "Programs", "Slippi Launcher")].filter(Boolean)
+    .map((d) => path.join(d, "resources", "app.asar.unpacked", "images"));
+  const out = {};
+  for (const d of dirs) { let files = []; try { files = fs.readdirSync(d); } catch { continue; }
+    for (const f of files) { const m = /^stock-icon-(\d+)-(\d+)\.png$/i.exec(f); if (!m || out[`${m[1]}-${m[2]}`]) continue;
+      try { out[`${m[1]}-${m[2]}`] = "data:image/png;base64," + fs.readFileSync(path.join(d, f)).toString("base64"); } catch {} }
+    if (Object.keys(out).length) break; }
+  stockIconCache = out; return out;
+});
 // Portrait for Home: your own image → texture pack → default Melee art read from your ISO (per cfg.artSource)
 const DEFAULT_ART = path.join(USER, "default-art");
 ipcMain.handle("charArt", (_e, { char, index }) => {
