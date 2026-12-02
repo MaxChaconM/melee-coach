@@ -1537,7 +1537,7 @@ function renderSettingsInner() {
       <span class="k">Status</span><div id="updStatus" class="sub">${cfg.updateRepo ? "–" : "Off"}</div></div>
       <label class="k" for="updLaunch">When the app starts</label><div><label class="switch"><input id="updLaunch" type="checkbox" data-set="updateOnLaunch" ${cfg.updateOnLaunch !== false ? "checked" : ""}> Install updates and restart into them</label>
         <div class="h">Checked while the intro plays. If the check takes longer, you'll get the restart pop-up instead.</div></div>
-      <span class="k">Intro</span><div><button class="btn" data-act="replayIntro">Replay intro</button> <button class="btn" data-act="replayGuide">Run setup guide again</button></div>
+      <span class="k">Setup</span><div><button class="btn" data-act="replayGuide">Run setup guide again</button></div>
       <div style="margin-top:12px"><button class="btn" data-act="checkUpdate" ${cfg.updateRepo ? "" : "disabled"}>Check now</button></div></section>
     <section class="card"><h2>OBS (Rivals 2 clips)</h2><div class="sub" style="margin:4px 0 12px">After each Rivals 2 game, Melee Coach asks OBS to save its replay buffer and attaches the video to that game. In OBS: turn on Tools → WebSocket Server Settings → Enable WebSocket server, and set Settings → Output → Replay Buffer to the length you want (e.g. 300 s for whole games).</div>
       <div class="set">
@@ -1657,7 +1657,6 @@ function bind(el) {
   if ($("#artStatus", el)) artLine(false);
   $$("[data-act=artRescan]", el).forEach((b) => b.onclick = () => artLine(true));
   $$("[data-act=report]", el).forEach((b) => b.onclick = () => showReport());
-  $$("[data-act=replayIntro]", el).forEach((b) => b.onclick = () => Intro.replay(false));
   $$("[data-act=replayGuide]", el).forEach((b) => b.onclick = () => Intro.replay(true));
   $$("[data-gotab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.gotab; ui.setQ = ""; go("settings"); });
   $$("[data-setuphide]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ setupHidden: { ...(cfg.setupHidden || {}), [b.dataset.setuphide]: true } }); render(); });

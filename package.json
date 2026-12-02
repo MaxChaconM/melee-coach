@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.25.1",
+  "version": "0.25.2",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,8 +71,8 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Fix: recording a full match (or a clip) failed at the very end on some PCs. Melee Coach now waits for Slippi Dolphin to fully close and release its audio file before making the video, closes it by force if it hangs, and retries if Windows still holds the file",
-    "The app log no longer fills up with a harmless Slippi connection message every few seconds"
+    "Removed the Replay intro button from Settings → Updates (Run setup guide again is still there)",
+    "Includes 0.25.1: full-match and clip recordings no longer fail at the very end when Slippi Dolphin is slow to release its audio file"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }
