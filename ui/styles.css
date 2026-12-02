@@ -948,3 +948,32 @@ body.theme-rivals .gswitch.has-ind .seg-ind { background: linear-gradient(90deg,
 @media (prefers-reduced-motion: reduce) {
   .tc-line { stroke-dasharray: none; animation: none; } .tc-avg, .tc-dot, .tc-good, .tc-goal, .tc-goaltx { animation: none; }
   #content.swap * , .setbody.swapin > section { animation: none !important; } .seg-ind { transition: none; } .hlitem:hover { transform: none; } }
+
+/* ---------- page transitions (side menu) ---------- */
+#content.leaving > * { animation: pageOut .13s ease-in forwards; }
+@keyframes pageOut { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+#content.enter > * { animation: none; }
+#content.enter .page > *, #content.enter .glist, #content.enter .gdetail .page > *, #content.enter .setnav, #content.enter .setbody > * { animation: riseIn .34s cubic-bezier(.2,.8,.2,1) both; }
+#content.enter .page > *:nth-child(2), #content.enter .gdetail .page > *:nth-child(2), #content.enter .setbody > *:nth-child(2) { animation-delay: .04s; }
+#content.enter .page > *:nth-child(3), #content.enter .gdetail .page > *:nth-child(3), #content.enter .setbody > *:nth-child(3) { animation-delay: .08s; }
+#content.enter .page > *:nth-child(4), #content.enter .gdetail .page > *:nth-child(4) { animation-delay: .12s; }
+#content.enter .page > *:nth-child(5), #content.enter .gdetail .page > *:nth-child(5) { animation-delay: .16s; }
+#content.enter .page > *:nth-child(n+6), #content.enter .gdetail .page > *:nth-child(n+6) { animation-delay: .2s; }
+#content.enter .glist { animation-duration: .3s; }
+/* filling a ghost in: the real cards rise from the bottom one after another */
+.fillin > * { animation: riseIn .32s cubic-bezier(.2,.8,.2,1) both; }
+.fillin > *:nth-child(2) { animation-delay: .05s; } .fillin > *:nth-child(3) { animation-delay: .1s; } .fillin > *:nth-child(n+4) { animation-delay: .15s; }
+/* ghost placeholder */
+.card.ghost { overflow: hidden; }
+.gh { display: block; border-radius: 6px; background: linear-gradient(100deg, rgba(255,255,255,.06) 30%, rgba(255,255,255,.13) 50%, rgba(255,255,255,.06) 70%); background-size: 200% 100%; animation: ghost 1.2s linear infinite; }
+.gh.round { border-radius: 50%; flex: none; }
+.ghtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+.ghtile { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); }
+@keyframes ghost { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { #content.leaving > *, #content.enter *, .fillin > * { animation: none !important; } .gh { animation: none; } }
+
+.ghgauges { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.ghtile.ghg { align-items: center; padding: 16px 10px; min-height: 128px; justify-content: center; }
+.ghtiles .ghtile { min-height: 82px; }
+.ghtiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } @container content (max-width: 900px) { .ghtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ghgauges { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

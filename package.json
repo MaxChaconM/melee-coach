@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,9 +71,8 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Smoother app: charts draw themselves in, tab and filter buttons have a sliding highlight, filtering and switching sections fade instead of snapping, and stat numbers count up when a page opens (Melee and Rivals 2)",
-    "The Home progress chart is sized for its card, so its labels stay readable",
-    "Animations turn off with Windows' animation setting"
+    "Page transitions from the side menu: the current page fades out and the next one rises in, section by section (Melee and Rivals 2)",
+    "Games tab: its data loads during that transition, so the scorecard is usually ready when the page appears; if it takes longer, a ghost of the scorecard shows and fills in from the bottom"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

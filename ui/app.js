@@ -117,7 +117,19 @@ async function loadGame(id) { if (!cache.has(id)) cache.set(id, await api.game(i
 async function refresh() { games = await api.games(); render(); updateStatusBar();
   if (games[0] && !cache.has(games[0].id)) setTimeout(() => loadGame(games[0].id).catch(() => {}), 400); } // so the Games tab opens instantly
 function go(v, opts = {}) { view = v; Object.assign(ui, opts); $$(".rail button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); render(); $("#content").scrollTop = 0; }
-$$(".rail button").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
+// side menu: the current page fades out while the next one's data loads, then the new page rises in
+let navTimer = null;
+function navigate(v) {
+  if (v === view && !navTimer) return;
+  const el = $("#content"), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || cfg.theme === "classic";
+  $$(".rail button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); // the menu answers right away
+  if (v === "games" && cfg.game !== "rivals") { const id = ui.gameId || byOpp(games)[0]?.id; if (id && !cache.has(id)) loadGame(id).catch(() => {}); }
+  if (reduce) return go(v);
+  clearTimeout(navTimer); el.classList.remove("enter", "swap"); el.classList.add("leaving");
+  navTimer = setTimeout(() => { navTimer = null; go(v); setTimeout(() => el.classList.remove("leaving"), 400); }, 130); // bind() clears it as soon as the new page is drawn
+}
+$$(".rail button").forEach((b) => b.addEventListener("click", () => navigate(b.dataset.view)));
+$(".rail [data-view=games]")?.addEventListener("pointerenter", () => { if (cfg.game === "rivals") return; const id = ui.gameId || byOpp(games)[0]?.id; if (id && !cache.has(id)) loadGame(id).catch(() => {}); });
 
 function liveStrip() {
   if (!status.inGame || !liveSnap) return "";
@@ -404,7 +416,10 @@ async function renderGames(el) {
   if (!pool.length) { ui.opp = null; return renderGames(el); }
   if (!ui.gameId || !pool.some((g) => g.id === ui.gameId)) ui.gameId = pool[0].id;
   // draw right away: use the full analysis if it's already loaded, otherwise a same-size placeholder that's filled in place
-  const want = ui.gameId, full = cache.get(want); const g = full || pool.find((x) => x.id === want);
+  const want = ui.gameId;
+  if (!cache.has(want)) await Promise.race([loadGame(want).catch(() => {}), new Promise((r) => setTimeout(r, 220))]);
+  if (view !== "games" || !el.isConnected) return;
+  const full = cache.get(want); const g = full || pool.find((x) => x.id === want);
   const r = record(pool.filter((x) => x.complete !== false));
   el.innerHTML = `<div class="games-layout">
     <aside class="glist"><div class="head"><b>Games</b><span class="sub" style="margin-left:auto">${r.w}W – ${r.l}L</span></div>
@@ -440,10 +455,14 @@ async function renderGames(el) {
   $$(".grow[data-game]", el).forEach((b) => b.addEventListener("pointerenter", () => { if (!cache.has(b.dataset.game)) loadGame(b.dataset.game).catch(() => {}); }, { once: true }));
   const sel = $(".grow.sel", el); if (sel && !ui._scrolled) { sel.scrollIntoView({ block: "nearest" }); }
   if (!full) { const gFull = await loadGame(want); if (view !== "games" || ui.gameId !== want || !el.isConnected) return;
-    const pg = $(".gdetail .page", el); if (!pg) return; pg.innerHTML = `${liveStrip()}${gameDetail(gFull)}`; pg.classList.add("fillin"); bind(el); }
+    const pg = $(".gdetail .page", el); if (!pg) return; pg.classList.remove("fillin"); pg.innerHTML = `${liveStrip()}${gameDetail(gFull)}`; void pg.offsetWidth; pg.classList.add("fillin"); bind(el); }
 }
+// ghost of the game page: same shapes as the real header, scorecard and chart, so nothing moves when it fills in
 function detailSkeleton() {
-  return `<section class="card skel" style="height:118px"></section><section class="card skel" style="height:330px"></section><section class="card skel" style="height:220px"></section>`;
+  const line = (w, h = 12) => `<i class="gh" style="width:${w};height:${h}px"></i>`;
+  return `<div class="ghgauges">${Array.from({ length: 5 }, () => `<div class="ghtile ghg"><i class="gh round" style="width:64px;height:34px;border-radius:34px 34px 0 0"></i>${line("55%", 10)}${line("70%", 9)}</div>`).join("")}</div>
+    <section class="card ghost">${line("150px", 16)}<div class="ghtiles">${Array.from({ length: 9 }, () => `<div class="ghtile">${line("60%", 10)}${line("40%", 22)}${line("55%", 9)}</div>`).join("")}</div></section>
+    <section class="card ghost" style="text-align:center">${line("140px", 16)}<i class="gh" style="display:block;width:100%;height:240px;margin-top:16px"></i></section>`;
 }
 
 function gameDetail(g) {
@@ -1460,6 +1479,7 @@ function countUp(el) {
   }
 }
 function bind(el) {
+  if (el.id === "content") el.classList.remove("leaving");
   requestAnimationFrame(() => { slideSegs(el); if (ui._countUp) { ui._countUp = false; countUp(el); } });
   addSplitters(el);
   $$("[data-go]", el).forEach((b) => b.onclick = () => go(b.dataset.go));
