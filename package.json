@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,8 +71,7 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Fixed: the Games tab no longer pops in late. Your latest game is preloaded, the page draws right away, and any other game fills in place without the layout jumping",
-    "Games start loading as soon as you point at them in the list"
+    "Switching the progress metric (L-cancel / Techs / Openings per kill) only redraws the chart, on Home and on Progress: no page reload, no jump"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

@@ -332,7 +332,7 @@ function renderHome() {
     <div class="grid2">
       <section class="card"><div class="card-head"><h2>Progress</h2><span class="sub">by session</span>
         <div class="seg end">${["lc", "tech", "opk"].map((k) => `<button class="${ui.progMetric === k ? "on" : ""}" data-prog="${k}">${{ lc: "L-cancel", tech: "Techs", opk: "Openings/kill" }[k]}</button>`).join("")}</div></div>
-        ${progressBars(prog, pm)}
+        <div id="progChart">${progressBars(prog, pm)}</div>
       </section>
       <section class="card"><div class="card-head"><h2>Matchups</h2><span class="sub">last session</span></div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">
@@ -1275,7 +1275,7 @@ function renderProgress() {
       <span class="sub">${games.length} games · ${ss.length} sessions</span>
       <div class="seg" style="margin-left:auto;flex-wrap:wrap">${METRICS.map((x) => `<button class="${x.key === m.key ? "on" : ""}" data-prog="${x.key}">${x.name}</button>`).join("")}</div></div>
     ${focusCard(false)}
-    <section class="card"><div class="card-head"><h2>${m.name}</h2><span class="sub">last ${chart.length} sessions</span></div>${progressBars(chart, m)}</section>
+    <section class="card"><div class="card-head"><h2 id="progTitle">${m.name}</h2><span class="sub">last ${chart.length} sessions</span></div><div id="progChart" data-n="24">${progressBars(chart, m)}</div></section>
     <section class="card"><h2>Sessions</h2><div class="tablewrap"><table style="margin-top:10px"><tr><th>Session</th><th>Games</th><th>Record</th>
       ${["lc", "tech", "opk", "dpo", "gent", "knee"].map((k) => `<th>${metric(k).name}</th>`).join("")}</tr>
       ${rows.map(({ s, v, r }) => `<tr><td>${day(s.start)} <span class="sub">${clock(s.start)}</span></td><td>${s.games.length}</td><td>${r.w}–${r.l}</td>
@@ -1501,7 +1501,13 @@ function bind(el) {
   $$("[data-evt]", el).forEach((b) => b.onclick = () => { ui.evOn[b.dataset.evt] = !ui.evOn[b.dataset.evt]; render(); });
   $$("[data-sess]", el).forEach((b) => b.onclick = () => { ui.session = b.dataset.sess; ui.rGame = null; ui.rEvent = null; const y = $(".snav", el)?.scrollTop; render(); const n = $(".snav"); if (n && y) n.scrollTop = y; });
   $$("[data-month]", el).forEach((d) => d.ontoggle = () => { (ui.openMonths ||= {})[d.dataset.month] = d.open; });
-  $$("[data-prog]", el).forEach((b) => b.onclick = () => { ui.progMetric = b.dataset.prog; render(); });
+  // switching the metric only redraws the chart (Home and Progress), not the whole page
+  $$("[data-prog]", el).forEach((b) => b.onclick = () => {
+    ui.progMetric = b.dataset.prog; const box = $("#progChart", el); if (!box) return render();
+    const m = metric(ui.progMetric), n = +(box.dataset.n || 8);
+    box.innerHTML = progressBars(sessions(games).slice(-n).map((s) => ({ s, v: metricVals(aggSummaries(s.games))[m.key] })), m);
+    $$("[data-prog]", el).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    const t = $("#progTitle", el); if (t) t.textContent = m.name; });
   $$("[data-stock]", el).forEach((b) => b.onclick = () => { ui.stock = b.dataset.stock === "all" ? "all" : +b.dataset.stock; render(); });
   $$("[data-tab]", el).forEach((b) => b.onclick = () => { ui.tab = b.dataset.tab; ui.metric = null; render(); });
   $$("[data-metric]", el).forEach((b) => b.onclick = () => { ui.metric = b.dataset.metric; render(); });
