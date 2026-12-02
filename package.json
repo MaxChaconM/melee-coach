@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,10 +71,10 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Games page redesign: the header, stock gauges and stats now draw instantly from your game list, so nothing pops in",
-    "The big scorecard grid is now a slim stat strip; click a stat to see this game vs your average, same day and your target, with a drill",
-    "Deeper panels (stock by stock, L-cancel timing, openings, habits) load underneath and rise in",
-    "Rivals 2 Games: the same stat strip, with each number compared to your last tracked games"
+    "New Games tab: every game is a row in a table, grouped by session (a night of play), with your record, the opponents you played and a trend line for each session",
+    "Stats are color-coded columns; click a column header to sort all your games by it (e.g. your worst L-cancel games), click again to flip, again to go back to sessions",
+    "Click a game and its full breakdown slides in from the right. Use ↑/↓ to move between games and Esc to close",
+    "Rivals 2 Games gets the same table and drawer (KOs, deaths, damage dealt and taken, parries)"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

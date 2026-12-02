@@ -168,6 +168,7 @@ function applyGame() {
 }
 function render() {
   const el = $("#content");
+  if ((view !== "games" || ui._drawerGame !== (cfg.game || "melee")) && $("#gdrawer") && !$("#gdrawer").hidden) closeDrawer();
   const entering = ui._lastView !== view + (cfg.game || "");
   if (entering) { ui._lastView = view + (cfg.game || ""); el.classList.remove("enter", "swap"); void el.offsetWidth; el.classList.add("enter"); ui._countUp = true; }
   else if (ui._swap) { el.classList.remove("enter", "swap"); void el.offsetWidth; el.classList.add("swap"); }
@@ -409,53 +410,118 @@ function progressBarsOld(prog, m) {
   </div>`;
 }
 
-// ------------------------------------------------------------------ GAMES (per-game dashboard)
-async function renderGames(el) {
+// ------------------------------------------------------------------ GAMES (sessions table + slide-in drawer)
+// Every game is a row in a table grouped by session (a night of play); the numbers come from the game list, so the
+// table never waits. Clicking a row slides the full breakdown in from the right; that motion covers the load.
+const sessLabel = (s) => { const d = new Date(s.start), t = new Date(); const y = new Date(t); y.setDate(t.getDate() - 1);
+  const ds = d.toDateString(); return ds === t.toDateString() ? "Today" : ds === y.toDateString() ? "Yesterday" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }); };
+function spark(vals, color = "var(--acc, var(--teal))") {
+  const pts = vals.map((v, i) => [i, v]).filter((p) => p[1] != null); if (pts.length < 2) return `<span class="spark"></span>`;
+  const W = 86, H = 22, n = Math.max(1, vals.length - 1), lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1])), r = hi - lo || 1;
+  const xy = pts.map(([i, v]) => `${(i / n) * (W - 4) + 2},${H - 3 - ((v - lo) / r) * (H - 6)}`);
+  const last = xy[xy.length - 1].split(",");
+  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${xy.join(" ")}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="${color}"/></svg>`;
+}
+// shared table shell: cols = [{ k, label, cls }], rows already rendered; used by Melee and Rivals 2
+function gamesTable({ head, cols, sess, flat, sortKey, sortDir, onSortAttr, empty }) {
+  const th = cols.map((c) => c.sort ? `<button class="gth ${c.cls || ""} ${sortKey === c.k ? "on" : ""}" ${onSortAttr}="${c.k}" title="Sort by ${esc(c.label)}">${c.label}${sortKey === c.k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</button>` : `<span class="gth ${c.cls || ""}">${c.label}</span>`).join("");
+  return `<div class="gtable" role="table"><div class="gthead" role="row">${th}</div>${flat || sess || `<div class="gempty sub">${empty || "No games yet."}</div>`}</div>`;
+}
+const MELEE_COLS = () => [{ k: "res", label: "" }, { k: "opp", label: "Opponent" }, { k: "stage", label: "Stage", cls: "hn" }, { k: "when", label: "Time", sort: true },
+  { k: "len", label: "Length", cls: "hn", sort: true }, ...["lc", "tech", "opk", "dpo", "neutral"].map((k) => ({ k, label: { lc: "L-cancel", tech: "Missed techs", opk: "Openings / kill", dpo: "Dmg / opening", neutral: "Neutral" }[k], cls: "num", sort: true }))];
+function meleeRow(x, dated) {
+  const v = metricVals(aggSummaries([x]));
+  const cell = (k) => { const m = metric(k), val = v[k]; return `<span class="num"><i class="gv ${val == null ? "muted" : tone(m, val)}">${fmt(val, m.unit)}</i></span>`; };
+  return `<button class="grow2 ${ui.gameOpen && x.id === ui.gameId ? "sel" : ""}" data-grow="${esc(x.id)}" role="row">
+    <span><b class="rpill ${x.result}">${x.result === "win" ? "W" : x.result === "loss" ? "L" : "–"}</b></span>
+    <span class="gopp">${chip(x.oppChar, 28)}<span class="who"><b>${esc(x.oppChar)}</b>${x.oppCode ? `<small>${esc(x.oppCode)}</small>` : ""}</span></span>
+    <span class="hn sub ell">${esc(x.stage || "")}</span><span class="sub">${dated ? new Date(x.startedAt).toLocaleDateString([], { month: "short", day: "numeric" }) + ", " : ""}${clock(x.startedAt)}</span><span class="hn sub">${dur(x.durationFrames)}</span>
+    ${["lc", "tech", "opk", "dpo", "neutral"].map(cell).join("")}</button>`;
+}
+function sessHead(s, open, attr, extra) {
+  const r = record(s.games.filter((g) => g.complete !== false && !g.endedEarly)), opps = [...new Set(s.games.map((g) => g.oppChar || g.opp?.name).filter(Boolean))];
+  return `<button class="gsess ${open ? "open" : ""}" ${attr}="${esc(s.start)}" aria-expanded="${open}">
+    <span class="chev">›</span><span class="gsl"><b>${sessLabel(s)}</b><small>${clock(s.start)} – ${clock(s.end)}</small></span>
+    <span class="gsr"><b class="${r.w > r.l ? "good" : r.w < r.l ? "bad" : ""}">${r.w}–${r.l}</b><small>${s.games.length} game${s.games.length === 1 ? "" : "s"}</small></span>
+    <span class="gsopp">${opps.slice(0, 4).map((o) => extra.chip(o)).join("")}${opps.length > 4 ? `<small>+${opps.length - 4}</small>` : ""}</span>
+    <span class="gstrend">${extra.trend}</span></button>`;
+}
+function renderGames(el) {
   if (!games.length) { el.innerHTML = `<div class="page"><div class="card empty">No games yet.</div></div>`; return; }
   const pool = byOpp(games);
   if (!pool.length) { ui.opp = null; return renderGames(el); }
-  if (!ui.gameId || !pool.some((g) => g.id === ui.gameId)) ui.gameId = pool[0].id;
-  // the top of the page (header, stock gauges, stats) comes from the game list, so it draws instantly;
-  // only the deep panels underneath need the full analysis, and they rise in when it arrives
-  const want = ui.gameId; const g = pool.find((x) => x.id === want);
-  if (ui.stock !== "all" && !cache.has(want)) { await loadGame(want).catch(() => {}); if (view !== "games" || !el.isConnected) return; }
-  const full = cache.get(want);
   const r = record(pool.filter((x) => x.complete !== false));
-  el.innerHTML = `<div class="games-layout">
-    <aside class="glist"><div class="head"><b>Games</b><span class="sub" style="margin-left:auto">${r.w}W – ${r.l}L</span></div>
-      <div style="padding:0 10px 8px">${oppSelect()}</div>
-      <div class="rows">${(() => {
-        // month → games; the month of the game you're viewing opens by itself
-        const monthOf = (iso) => new Date(iso).toLocaleDateString([], { month: "long", year: "numeric" });
-        const months = [];
-        for (const x of pool) { const m = monthOf(x.startedAt), d = day(x.startedAt);
-          let M = months[months.length - 1]; if (!M || M.m !== m) months.push(M = { m, days: [], n: 0, l: [] });
-          let D = M.days[M.days.length - 1]; if (!D || D.d !== d) M.days.push(D = { d, l: [] });
-          D.l.push(x); M.l.push(x); }
-        ui.gdayOpen ||= new Set(); ui.gmonOpen ||= new Set();
-        const selDay = day(g.startedAt), selMon = monthOf(g.startedAt);
-        if (ui._closeSel !== selDay) ui.gdayOpen.add(selDay);
-        if (ui._closeSelMon !== selMon) ui.gmonOpen.add(selMon);
-        const rec = (l) => { const r = record(l.filter((x) => x.complete !== false)); return `${r.w}–${r.l}`; };
-        const row = (x) => { const v = metricVals(aggSummaries([x]));
-          return `<button class="grow ${x.id === g.id ? "sel" : ""}" data-game="${esc(x.id)}">
-            ${chip(x.oppChar, 34)}
-            <span class="who"><div>${esc(x.oppChar)}${x.oppCode ? ` <span class="sub">${esc(x.oppCode)}</span>` : ""}</div>
-              <div class="sub">${new Date(x.startedAt).toLocaleDateString([], { month: "short", day: "numeric" })}, ${clock(x.startedAt)} · ${esc(x.stage)}</div>
-              <div class="gmini"><span title="L-cancel rate">LC ${fmt(v.lc, "%")}</span><span title="Missed techs">Missed techs ${fmt(v.tech, "%")}</span></div></span>
-            <span class="res ${x.result}">${x.result === "win" ? "W" : x.result === "loss" ? "L" : "–"}</span></button>`; };
-        return months.map(({ m, days, l }) => { const mo = ui.gmonOpen.has(m);
-          return `<button class="gmon ${mo ? "open" : ""}" data-gmon="${esc(m)}" aria-expanded="${mo}"><span class="chev">›</span><span>${esc(m)}</span>
-            <span class="gdmeta">${l.length} game${l.length === 1 ? "" : "s"} · ${rec(l)}</span></button>
-            ${mo ? l.map(row).join("") : ""}`; }).join("");
-      })()}
-      </div></aside>
-    <div class="gdetail"><div class="page">${liveStrip()}${gameTop(g, full)}<div class="gdeep">${full ? gameDeep(full) : detailSkeleton()}</div></div></div></div>`;
-  bind(el);
-  $$(".grow[data-game]", el).forEach((b) => b.addEventListener("pointerenter", () => { if (!cache.has(b.dataset.game)) loadGame(b.dataset.game).catch(() => {}); }, { once: true }));
-  const sel = $(".grow.sel", el); if (sel && !ui._scrolled) { sel.scrollIntoView({ block: "nearest" }); }
-  if (!full) { const gFull = await loadGame(want); if (view !== "games" || ui.gameId !== want || !el.isConnected) return;
-    const dp = $(".gdetail .gdeep", el); if (!dp || !gFull) return; dp.innerHTML = gameDeep(gFull); dp.classList.add("fillin"); bind(el); }
+  const ss = sessions(pool).reverse(); ui.gsShow ||= 12;
+  if (!ui.gsOpen) ui.gsOpen = new Set(ss.slice(0, 2).map((s) => s.start));
+  if (ui.gameOpen && ui.gameId) { const s = ss.find((x) => x.games.some((g) => g.id === ui.gameId)); if (s) ui.gsOpen.add(s.start); }
+  let flat = "";
+  if (ui.gsort) { const k = ui.gsort.k, dir = ui.gsort.d;
+    const key = (g) => k === "when" ? Date.parse(g.startedAt) : k === "len" ? g.durationFrames : metricVals(aggSummaries([g]))[k];
+    const l = pool.map((g) => [g, key(g)]).sort((a, b) => (a[1] == null) - (b[1] == null) || dir * ((a[1] ?? 0) - (b[1] ?? 0))).map((p) => p[0]);
+    flat = `<div class="gsorted sub">Sorted by ${esc(MELEE_COLS().find((c) => c.k === k)?.label || k)} · all ${l.length} games <button class="linkbtn" data-gsortclear>Back to sessions</button></div>${l.slice(0, 300).map((g) => meleeRow(g, true)).join("")}`; }
+  const sess = ss.slice(0, ui.gsShow).map((s) => { const open = ui.gsOpen.has(s.start); const desc = [...s.games].reverse();
+    return sessHead(s, open, "data-gsess", { chip: (o) => chip(o, 20), trend: s.games.length > 1 ? `<small>L-cancel</small>${spark(s.games.map((g) => metricVals(aggSummaries([g])).lc))}` : "" })
+      + (open ? `<div class="gsbody">${desc.map(meleeRow).join("")}</div>` : ""); }).join("")
+    + (ss.length > ui.gsShow ? `<button class="gmore" data-gsmore>Show older sessions (${ss.length - ui.gsShow} more)</button>` : "");
+  el.innerHTML = `<div class="page gpage">${liveStrip()}
+    <div class="pagehead"><div><h1>Games</h1><div class="sub">${pool.length} games · ${r.w}W – ${r.l}L · grouped by session</div></div><span class="end">${oppSelect()}</span></div>
+    ${gamesTable({ cols: MELEE_COLS(), sess, flat, sortKey: ui.gsort?.k, sortDir: ui.gsort?.d, onSortAttr: "data-gsort" })}</div>`;
+  bind(el); bindGamesTable(el, { open: (id) => openGame(id), prefetch: (id) => { if (!cache.has(id)) loadGame(id).catch(() => {}); } });
+  if (ui.gameOpen && ui.gameId) openGame(ui.gameId, { keepIfOpen: true });
+}
+function bindGamesTable(el, h) {
+  $$("[data-grow], [data-r2row]", el).forEach((b) => { const id = b.dataset.grow || b.dataset.r2row; b.onclick = () => h.open(id); b.addEventListener("pointerenter", () => h.prefetch && h.prefetch(id), { once: true }); });
+  const keep = (fn) => { const y = $("#content").scrollTop; fn(); $("#content").scrollTop = y; };
+  $$("[data-gsess]", el).forEach((b) => b.onclick = () => keep(() => { const k = b.dataset.gsess; ui.gsOpen.has(k) ? ui.gsOpen.delete(k) : ui.gsOpen.add(k); render(); }));
+  $$("[data-gsmore]", el).forEach((b) => b.onclick = () => keep(() => { ui.gsShow += 12; render(); }));
+  $$("[data-gsort]", el).forEach((b) => b.onclick = () => { const k = b.dataset.gsort; ui.gsort = ui.gsort?.k === k ? (ui.gsort.d < 0 ? { k, d: 1 } : null) : { k, d: -1 }; ui._swap = true; render(); });
+  $$("[data-gsortclear]", el).forEach((b) => b.onclick = () => { ui.gsort = null; ui._swap = true; render(); });
+}
+
+// the drawer: lives beside the page (not inside it), so the table underneath never redraws while you browse
+function drawerEl() {
+  let d = $("#gdrawer"); if (d) return d;
+  $(".shell").insertAdjacentHTML("beforeend", `<div id="gscrim" hidden></div><aside id="gdrawer" aria-label="Game details" hidden>
+    <div class="gdbar"><button class="iconbtn" data-gdstep="-1" title="Newer game (↑)">↑</button><button class="iconbtn" data-gdstep="1" title="Older game (↓)">↓</button>
+      <span class="gdtitle"></span><button class="iconbtn" data-gdclose title="Close (Esc)">✕</button></div><div class="gdbody"></div></aside>`);
+  d = $("#gdrawer");
+  $("#gscrim").onclick = closeDrawer; $("[data-gdclose]", d).onclick = closeDrawer;
+  $$("[data-gdstep]", d).forEach((b) => b.onclick = () => stepDrawer(+b.dataset.gdstep));
+  document.addEventListener("keydown", (e) => { if (d.hidden || !d.classList.contains("open") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    if (e.key === "Escape") { e.preventDefault(); closeDrawer(); } else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); stepDrawer(e.key === "ArrowUp" ? -1 : 1); } });
+  return d;
+}
+function showDrawer(title, fill, { swap } = {}) {
+  const d = drawerEl(), sc = $("#gscrim"), body = $(".gdbody", d); ui._drawerGame = cfg.game || "melee";
+  sc.style.left = $("#content").offsetLeft + "px"; d.style.width = `min(820px, ${Math.round($("#content").clientWidth * 0.78)}px)`;
+  $(".gdtitle", d).textContent = title;
+  const wasOpen = !d.hidden && d.classList.contains("open");
+  if (wasOpen && swap) { body.classList.remove("dswap"); void body.offsetWidth; body.classList.add("dswap"); }
+  fill(body); if (!wasOpen) body.scrollTop = 0;
+  if (!wasOpen) { d.hidden = false; sc.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => { d.classList.add("open"); sc.classList.add("open"); })); }
+  $$("#content [data-grow], #content [data-r2row]").forEach((r) => r.classList.toggle("sel", (r.dataset.grow || r.dataset.r2row) === (cfg.game === "rivals" ? ui.r2game : ui.gameId)));
+  const sel = $("#content .grow2.sel"); if (sel) sel.scrollIntoView({ block: "nearest" });
+}
+function closeDrawer() {
+  const d = $("#gdrawer"); if (!d || d.hidden) return; ui.gameOpen = false; ui.r2open = false;
+  d.classList.remove("open"); $("#gscrim").classList.remove("open"); $$("#content .grow2.sel").forEach((r) => r.classList.remove("sel"));
+  setTimeout(() => { if (!d.classList.contains("open")) { d.hidden = true; $("#gscrim").hidden = true; } }, 260);
+}
+function stepDrawer(dir) {
+  const ids = $$("#content [data-grow], #content [data-r2row]").map((r) => r.dataset.grow || r.dataset.r2row);
+  const cur = cfg.game === "rivals" ? ui.r2game : ui.gameId; const i = ids.indexOf(cur) + dir;
+  if (i < 0 || i >= ids.length) return; cfg.game === "rivals" ? openR2Game(ids[i]) : openGame(ids[i]);
+}
+function openGame(id, { keepIfOpen } = {}) {
+  const g = games.find((x) => x.id === id); if (!g) return;
+  const d = $("#gdrawer"); if (keepIfOpen && d && !d.hidden && ui.gameId === id) return showDrawer(`${g.myChar} vs ${g.oppChar}`, () => {}, {});
+  const changed = ui.gameId !== id; ui.gameId = id; ui.gameOpen = true; if (changed) ui.stock = "all";
+  showDrawer(`${g.myChar} vs ${g.oppChar}`, (body) => fillGame(body), { swap: changed });
+}
+function fillGame(body) {
+  const id = ui.gameId, g = games.find((x) => x.id === id), full = cache.get(id);
+  body.innerHTML = `${gameTop(g, full)}<div class="gdeep">${full ? gameDeep(full) : detailSkeleton()}</div>`; bind(body);
+  if (!full) loadGame(id).then((f) => { if (ui.gameId !== id || !ui.gameOpen || !f) return; const dp = $(".gdeep", body); if (!dp) return; dp.innerHTML = gameDeep(f); dp.classList.add("fillin"); bind(dp); }).catch(() => {});
 }
 // ghost for the deep panels while the full game loads: two card shapes below the stats
 function detailSkeleton() {
@@ -1501,7 +1567,7 @@ function bind(el) {
   requestAnimationFrame(() => { slideSegs(el); if (ui._countUp) { ui._countUp = false; countUp(el); } });
   addSplitters(el);
   $$("[data-go]", el).forEach((b) => b.onclick = () => go(b.dataset.go));
-  $$("[data-game]", el).forEach((b) => b.onclick = () => go("games", { gameId: b.dataset.game, stock: "all", metric: null }));
+  $$("[data-game]", el).forEach((b) => b.onclick = () => { if (view === "games" && cfg.game !== "rivals") return openGame(b.dataset.game); go("games", { gameId: b.dataset.game, stock: "all", metric: null, gameOpen: true }); });
   $$("[data-moment]", el).forEach((b) => b.onclick = () => { const [gid] = b.dataset.moment.split("|"); const g = games.find((x) => x.id === gid);
     const s = sessions(games).find((s) => s.games.some((x) => x.id === gid)); const [, f, type] = b.dataset.moment.split("|");
     go("review", { session: s?.start, rGame: gid, rEvent: `${type}|${f}` }); });
@@ -1577,9 +1643,12 @@ function bind(el) {
     box.innerHTML = progressBars(sessions(games).slice(-n).map((s) => ({ s, v: metricVals(aggSummaries(s.games))[m.key] })), m, !!box.dataset.compact);
     $$("[data-prog]", el).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
     const t = $("#progTitle", el); if (t) t.textContent = m.name; slideSegs(el); });
-  $$("[data-stock]", el).forEach((b) => b.onclick = () => { ui.stock = b.dataset.stock === "all" ? "all" : +b.dataset.stock; render(); });
+  $$("[data-stock]", el).forEach((b) => b.onclick = async () => { ui.stock = b.dataset.stock === "all" ? "all" : +b.dataset.stock;
+    const body = b.closest(".gdbody"); if (!body) return render(); if (ui.stock !== "all") await loadGame(ui.gameId).catch(() => {}); const y = body.scrollTop; fillGame(body); body.scrollTop = y; });
   $$("[data-tab]", el).forEach((b) => b.onclick = () => { ui.tab = b.dataset.tab; ui.metric = null; render(); });
-  $$("[data-metric]", el).forEach((b) => b.onclick = () => { ui.metric = b.dataset.metric; render(); });
+  $$("[data-metric]", el).forEach((b) => b.onclick = () => { ui.metric = b.dataset.metric; const card = b.closest(".sscard"), body = b.closest(".gdbody");
+    if (!body) return render(); const g = games.find((x) => x.id === ui.gameId); const tmp = document.createElement("div"); tmp.innerHTML = gameTop(g, cache.get(ui.gameId));
+    const nc = $(".sscard", tmp); if (card && nc) { card.replaceWith(nc); bind(nc); } });
   $$("details", el).forEach((d) => d.ontoggle = () => { ui.open[d.dataset.k] = d.open; });
   $$("[data-replay]", el).forEach((b) => b.onclick = () => api.openReplay(b.dataset.replay));
   $$("[data-act=import]", el).forEach((b) => b.onclick = () => { b.dataset.label ||= b.textContent; b.disabled = true; b.textContent = "Importing…"; api.import().catch(() => {}).finally(() => { b.disabled = false; b.textContent = b.dataset.label; }); });

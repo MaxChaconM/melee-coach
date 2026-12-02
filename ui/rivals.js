@@ -237,25 +237,44 @@ function r2GameRow(g) {
     ${g.clip ? `<button class="btn" data-clipfile="${esc(g.clip)}" data-title="${esc(`${g.me?.name || ""} vs ${g.opp?.name || ""}`)}">▶ Clip</button>` : ""}
     <button class="linkbtn" data-r2hide="${esc(g.id)}" title="Hide this from your history (e.g. a training session)">Hide</button></div>`;
 }
-// Games: same layout as Melee's (month groups on the left, the selected game on the right)
+// Games: the same sessions table + slide-in drawer as Melee's
+const r2Res = (g) => g.result === "win" ? `<b class="rpill win">W</b>` : g.result === "loss" ? `<b class="rpill loss">L</b>` : `<b class="rpill" title="${g.endedEarly ? "Left early: not counted" : "No result"}">–</b>`;
+const R2_COLS = [{ k: "res", label: "" }, { k: "opp", label: "Opponent" }, { k: "stage", label: "Stage", cls: "hn" }, { k: "when", label: "Time", sort: true }, { k: "len", label: "Length", cls: "hn", sort: true },
+  { k: "kos", label: "KOs", cls: "num", sort: true }, { k: "deaths", label: "Deaths", cls: "num", sort: true }, { k: "dmg", label: "Damage", cls: "num", sort: true }, { k: "taken", label: "Taken", cls: "num", sort: true }, { k: "parry", label: "Parries", cls: "num", sort: true }];
+function r2Val(g, k) { const t = g.stats; if (k === "when") return Date.parse(g.startedAt); if (k === "len") return g.durationSec; if (!t) return null;
+  return k === "kos" ? t.kos : k === "deaths" ? t.deaths : k === "dmg" ? t.dmgDealt : k === "taken" ? t.dmgTaken : k === "parry" ? (t.parryTry ? (100 * t.parryOk) / t.parryTry : null) : null; }
+function r2Row(g, dated) {
+  const t = g.stats, c = (v, tn) => `<span class="num"><i class="gv ${v == null ? "muted" : tn}">${v == null ? "–" : v}</i></span>`;
+  return `<button class="grow2 ${ui.r2open && g.id === ui.r2game ? "sel" : ""}" data-r2row="${esc(g.id)}" role="row"><span>${r2Res(g)}</span>
+    <span class="gopp">${r2chip(g.opp, 28)}<span class="who"><b>${esc(g.opp?.name || "–")}</b><small>as ${esc(g.me?.name || "–")}</small></span></span>
+    <span class="hn sub ell">${esc(g.stage || "")}</span><span class="sub">${dated ? new Date(g.startedAt).toLocaleDateString([], { month: "short", day: "numeric" }) + ", " : ""}${clock(g.startedAt)}</span><span class="hn sub">${secs(g.durationSec)}</span>
+    ${t ? c(t.kos, t.kos >= 3 ? "good" : t.kos ? "mid" : "bad") + c(t.deaths, t.deaths <= 1 ? "good" : t.deaths <= 2 ? "mid" : "bad")
+      + c(Math.round(t.dmgDealt) + "%", t.dmgDealt >= t.dmgTaken ? "good" : "bad") + c(Math.round(t.dmgTaken) + "%", t.dmgTaken <= t.dmgDealt ? "good" : "bad")
+      + c(t.parryTry ? `${t.parryOk}/${t.parryTry}` : null, t.parryOk / (t.parryTry || 1) >= .5 ? "good" : "mid") : c(null) + c(null) + c(null) + c(null) + c(null)}</button>`;
+}
 function renderR2Games() {
   if (!r2?.available) return renderR2Home();
   const gs = r2.games; if (!ui.r2game || !gs.some((g) => g.id === ui.r2game)) ui.r2game = gs[0]?.id;
-  const cur = gs.find((g) => g.id === ui.r2game);
-  const monthOf = (iso) => new Date(iso).toLocaleDateString([], { month: "long", year: "numeric" });
-  const months = []; for (const g of gs) { const m = monthOf(g.startedAt); let M = months[months.length - 1]; if (!M || M.m !== m) months.push(M = { m, l: [] }); M.l.push(g); }
-  ui.r2mon ||= new Set([cur ? monthOf(cur.startedAt) : months[0]?.m]);
-  const resBadge = (g) => g.result === "win" ? `<span class="res w">W</span>` : g.result === "loss" ? `<span class="res l">L</span>` : `<span class="res" title="${g.endedEarly ? "Left early: not counted" : "No result"}">–</span>`;
   const rec = (l) => `${l.filter((g) => g.result === "win").length}–${l.filter((g) => g.result === "loss").length}`;
-  const st = cur?.stats;
-  return `<div class="games-layout">
-    <aside class="glist"><div class="head"><b>Games</b><span class="sub" style="margin-left:auto">${gs.length}</span></div>
-      <div class="rows">${months.map(({ m, l }) => { const open = ui.r2mon.has(m);
-        return `<button class="gmon ${open ? "open" : ""}" data-r2mon="${esc(m)}" aria-expanded="${open}"><span class="chev">›</span><span>${esc(m)}</span><span class="gdmeta">${l.length} · ${rec(l)}</span></button>
-        ${open ? l.map((g) => `<button class="grow ${g.id === ui.r2game ? "sel" : ""}" data-r2game="${esc(g.id)}">${r2chip(g.opp, 34)}
-          <span class="who"><div>vs ${esc(g.opp?.name || "–")}</div><div class="sub">${esc(day(g.startedAt))} · ${clock(g.startedAt)} · ${esc(g.stage || "")}</div></span>${resBadge(g)}</button>`).join("") : ""}`; }).join("")
-        || `<div class="sub" style="padding:10px">No replays yet.</div>`}</div></aside>
-    <div class="gdetail"><div class="page">${cur ? `
+  const ss = sessions(gs).reverse(); ui.r2sShow ||= 12;
+  if (!ui.r2sOpen) ui.r2sOpen = new Set(ss.slice(0, 2).map((s) => s.start));
+  if (ui.r2open) { const s = ss.find((x) => x.games.some((g) => g.id === ui.r2game)); if (s) ui.r2sOpen.add(s.start); }
+  let flat = "";
+  if (ui.r2sort) { const { k, d } = ui.r2sort; const l = gs.map((g) => [g, r2Val(g, k)]).sort((a, b) => (a[1] == null) - (b[1] == null) || d * ((a[1] ?? 0) - (b[1] ?? 0))).map((p) => p[0]);
+    flat = `<div class="gsorted sub">Sorted by ${esc(R2_COLS.find((c) => c.k === k)?.label || k)} · all ${l.length} games <button class="linkbtn" data-r2sortclear>Back to sessions</button></div>${l.slice(0, 300).map((g) => r2Row(g, true)).join("")}`; }
+  const sess = ss.slice(0, ui.r2sShow).map((s) => { const open = ui.r2sOpen.has(s.start); const desc = [...s.games].reverse();
+    return sessHead(s, open, "data-r2sess", { chip: (o) => r2chip(s.games.find((g) => g.opp?.name === o)?.opp, 20), trend: s.games.length > 1 ? `<small>Damage</small>${spark(s.games.map((g) => g.stats ? g.stats.dmgDealt : null))}` : "" })
+      + (open ? `<div class="gsbody">${desc.map(r2Row).join("")}</div>` : ""); }).join("")
+    + (ss.length > ui.r2sShow ? `<button class="gmore" data-r2smore>Show older sessions (${ss.length - ui.r2sShow} more)</button>` : "");
+  if (ui.r2open) setTimeout(() => openR2Game(ui.r2game, { keepIfOpen: true }));
+  return `<div class="page gpage"><div class="pagehead"><div><h1>Games</h1><div class="sub">${gs.length} games · ${rec(gs)} · grouped by session</div></div></div>
+    ${gamesTable({ cols: R2_COLS, sess, flat, sortKey: ui.r2sort?.k, sortDir: ui.r2sort?.d, onSortAttr: "data-r2sort", empty: "No replays yet." })}</div>`;
+}
+function r2GameBody(cur) {
+  const gs = r2.games;
+  const rec = (l) => `${l.filter((g) => g.result === "win").length}–${l.filter((g) => g.result === "loss").length}`;
+  const resBadge = r2Res; const st = cur?.stats;
+  return `
       <section class="card"><div class="card-head">${r2chip(cur.me, 40)}<span class="vs">vs</span>${r2chip(cur.opp, 40)}
         <div style="min-width:0"><h2 style="margin:0">${r2name(cur.me)} vs ${cur.opp ? r2name(cur.opp) : "–"} ${resBadge(cur)}</h2>
           <div class="sub">${day(cur.startedAt)}, ${clock(cur.startedAt)} · ${esc(cur.stage || "")} · ${secs(cur.durationSec)}${cur.mode ? ` · ${esc(cur.mode)}` : ""}</div></div>
@@ -280,7 +299,14 @@ function renderR2Games() {
       : `<div class="card empty">Detailed stats come from games played while Melee Coach is open.</div>`}
       ${cur.opp ? `<section class="card"><div class="card-head">${r2chip(cur.opp, 26)}<h2>Vs ${esc(cur.opp.name)}</h2><button class="linkbtn end" data-r2mugo="${esc(cur.opp.name)}">Matchup →</button></div>
         <div class="sub" style="margin-top:8px">${(() => { const l = gs.filter((g) => g.opp?.name === cur.opp.name); return `${l.length} game${l.length === 1 ? "" : "s"} · ${rec(l)}`; })()}${(cfg.r2Notes || {})[cur.opp.name] ? ` · your notes: ${esc((cfg.r2Notes || {})[cur.opp.name])}` : ""}</div></section>` : ""}
-    ` : `<div class="card empty">No replays yet.</div>`}</div></div></div>`;
+    `;
+}
+function openR2Game(id, { keepIfOpen } = {}) {
+  const g = r2?.games.find((x) => x.id === id); if (!g) return;
+  const d = $("#gdrawer"); const changed = ui.r2game !== id;
+  if (keepIfOpen && d && !d.hidden && !changed) return showDrawer(`vs ${g.opp?.name || "–"}`, () => {}, {});
+  ui.r2game = id; ui.r2open = true;
+  showDrawer(`${g.me?.name || ""} vs ${g.opp?.name || "–"}`, (body) => { body.innerHTML = r2GameBody(g); bindR2(body); bind(body); }, { swap: changed });
 }
 function renderR2Matchups() {
   if (!r2?.available) return renderR2Home();
@@ -315,7 +341,12 @@ function renderR2Matchups() {
 function bindR2(el) {
   loadR2Hero(); loadR2Clip();
   $$("[data-r2rev]", el).forEach((b) => b.onclick = () => { ui.r2rev = b.dataset.r2rev; ui._swap = true; render(); });
-  $$("[data-r2game]", el).forEach((b) => b.onclick = () => { ui.r2game = b.dataset.r2game; const y = $(".glist .rows", el)?.scrollTop; render(); const n = $(".glist .rows"); if (n && y != null) n.scrollTop = y; });
+  $$("[data-r2game]", el).forEach((b) => b.onclick = () => { if (view === "games") return openR2Game(b.dataset.r2game); go("games", { r2game: b.dataset.r2game, r2open: true }); });
+  bindGamesTable(el, { open: (id) => openR2Game(id) });
+  $$("[data-r2sess]", el).forEach((b) => b.onclick = () => { const y = $("#content").scrollTop; const k = b.dataset.r2sess; ui.r2sOpen.has(k) ? ui.r2sOpen.delete(k) : ui.r2sOpen.add(k); render(); $("#content").scrollTop = y; });
+  $$("[data-r2smore]", el).forEach((b) => b.onclick = () => { const y = $("#content").scrollTop; ui.r2sShow += 12; render(); $("#content").scrollTop = y; });
+  $$("[data-r2sort]", el).forEach((b) => b.onclick = () => { const k = b.dataset.r2sort; ui.r2sort = ui.r2sort?.k === k ? (ui.r2sort.d < 0 ? { k, d: 1 } : null) : { k, d: -1 }; ui._swap = true; render(); });
+  $$("[data-r2sortclear]", el).forEach((b) => b.onclick = () => { ui.r2sort = null; ui._swap = true; render(); });
   $$("[data-r2mon]", el).forEach((b) => b.onclick = () => { const m = b.dataset.r2mon; ui.r2mon.has(m) ? ui.r2mon.delete(m) : ui.r2mon.add(m); const y = $(".glist .rows", el)?.scrollTop; render(); const n = $(".glist .rows"); if (n && y != null) n.scrollTop = y; });
   $$("[data-r2mugo]", el).forEach((b) => b.onclick = () => { ui.r2mu = b.dataset.r2mugo; go("matchups"); });
   $$("[data-r2pick]", el).forEach((b) => b.onclick = async () => { const c = await api.pickArt(b.dataset.r2pick); if (c) { cfg = c; render(); } });

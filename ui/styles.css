@@ -994,3 +994,48 @@ body.theme-melee .sscell.sel, body.theme-rivals .sscell.sel { background: color-
 .ssfocus .why { text-align: left; }
 .sstrip { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); }
 @container content (max-width: 1000px) { .sstrip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* ---------- Games: sessions table + drawer ---------- */
+.gpage { max-width: 1320px; }
+.gtable { --gcols: 46px minmax(150px, 1.7fr) minmax(96px, 1fr) 82px 64px repeat(5, minmax(72px, .8fr)); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: clip; }
+.gthead, .grow2 { display: grid; grid-template-columns: var(--gcols); align-items: center; gap: 0 10px; padding: 0 14px; }
+.gthead { position: sticky; top: 0; z-index: 2; height: 38px; background: color-mix(in srgb, var(--panel) 92%, #000); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); }
+.gth { font-size: 11.5px; letter-spacing: .02em; color: var(--muted); background: none; border: 0; padding: 0; text-align: left; font: inherit; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gth.num { text-align: right; } button.gth { cursor: pointer; } button.gth:hover, .gth.on { color: var(--text, #fff); }
+.grow2 { width: 100%; min-height: 46px; background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; position: relative; transition: background .12s; }
+.grow2:hover { background: rgba(255,255,255,.035); }
+.grow2.sel { background: color-mix(in srgb, var(--acc, var(--teal)) 13%, transparent); }
+.grow2.sel::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acc, var(--teal)); }
+.grow2 > span { min-width: 0; font-size: 13px; } .grow2 .num, .gth.num { text-align: right; } .ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gopp { display: flex; align-items: center; gap: 9px; } .gopp .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; } .gopp .who b { font-weight: 600; font-size: 13.5px; } .gopp .who small { color: var(--muted); font-size: 11.5px; }
+.rpill { display: inline-grid; place-items: center; width: 24px; height: 22px; border-radius: 6px; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.06); color: var(--muted); }
+.rpill.win { background: color-mix(in srgb, var(--teal) 20%, transparent); color: var(--teal); } .rpill.loss { background: color-mix(in srgb, var(--red) 18%, transparent); color: var(--red); }
+.gv { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 7px; border-radius: 6px; }
+.gv.good { color: var(--teal); background: color-mix(in srgb, var(--teal) 11%, transparent); } .gv.mid { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 10%, transparent); }
+.gv.bad { color: var(--red); background: color-mix(in srgb, var(--red) 11%, transparent); } .gv.muted { color: var(--muted); font-weight: 400; }
+.gsess { display: grid; grid-template-columns: 18px minmax(150px, 1.4fr) 90px minmax(100px, 1.4fr) auto; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel2, var(--panel)) 80%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gthead + .gsess { border-top: 0; } .gsess:hover { background: rgba(255,255,255,.045); }
+.gsess .chev { transition: transform .2s; color: var(--muted); font-size: 16px; } .gsess.open .chev { transform: rotate(90deg); }
+.gsess small { display: block; color: var(--muted); font-size: 11.5px; } .gsess b { font-size: 14px; } .gsess b.good { color: var(--teal); } .gsess b.bad { color: var(--red); }
+.gsopp { display: flex; align-items: center; gap: 4px; } .gstrend { display: flex; align-items: center; gap: 8px; justify-self: end; } .gstrend small { margin: 0; }
+.spark { display: inline-block; width: 86px; height: 22px; vertical-align: middle; }
+.gsbody .grow2:first-child { border-top-color: color-mix(in srgb, var(--line) 80%, transparent); }
+.gsbody { animation: gsOpen .22s ease-out both; } @keyframes gsOpen { from { opacity: 0; transform: translateY(-4px); } }
+.gmore { display: block; width: 100%; padding: 11px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--acc, var(--teal)); font: inherit; font-size: 13px; cursor: pointer; } .gmore:hover { background: rgba(255,255,255,.04); }
+.gsorted { padding: 9px 14px; font-size: 12.5px; border-bottom: 1px solid var(--line); } .gempty { padding: 24px; text-align: center; }
+@container content (max-width: 1050px) { .gtable { --gcols: 40px minmax(130px, 1.6fr) 70px repeat(5, minmax(60px, .8fr)); } .gtable .hn { display: none; } .gsess { grid-template-columns: 18px 1fr 70px auto; } .gsopp { display: none; } }
+.shell { position: relative; }
+#gscrim { position: absolute; top: 0; right: 0; bottom: 0; z-index: 30; background: rgba(4,6,14,.38); opacity: 0; transition: opacity .25s ease; }
+#gscrim.open { opacity: 1; }
+#gdrawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 31; display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg, #0b0e1a) 94%, #000); border-left: 1px solid var(--line);
+  box-shadow: -24px 0 60px rgba(0,0,0,.45); transform: translateX(104%); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+#gdrawer.open { transform: none; }
+.gdbar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.gdtitle { flex: 1; font-weight: 700; font-size: 14px; margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iconbtn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--text, #fff); cursor: pointer; font: inherit; font-size: 14px; display: inline-grid; place-items: center; }
+.iconbtn:hover { background: rgba(255,255,255,.08); }
+.gdbody { flex: 1; overflow: auto; padding: 20px 22px 40px; display: flex; flex-direction: column; gap: 16px; container-type: inline-size; container-name: content; }
+.gdbody .stocks { justify-content: flex-start; } .gdbody .scard { width: auto; flex: 1 1 110px; max-width: 150px; }
+.gdbody.dswap > * { animation: swapIn .2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { #gdrawer, #gscrim { transition: none; } .gsbody, .gdbody.dswap > * { animation: none; } }
+.gpage .pagehead { display: flex; align-items: flex-end; gap: 16px; } .gpage .pagehead .end { margin-left: auto; } .gtable { --gcols-time: 1; } .gsorted ~ .grow2 > span:nth-child(4) { white-space: nowrap; }
