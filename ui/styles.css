@@ -925,7 +925,8 @@ body.theme-rivals { --muted: #a9aed8; --soft: #d3d7f3; }
 @keyframes tcFade { from { opacity: 0; } }
 @keyframes tcPop { from { transform: scale(0); opacity: 0; } }
 /* same-page swaps (filters, tabs, picking an opponent): quick soft fade instead of a snap */
-#content.swap .page > *:not(.pagehead):not(.hltools), #content.swap .gdetail .page > *, #content.swap .mdetail > * { animation: swapIn .2s ease-out both; }
+/* soft swap: only the part that changed fades; lists and headers stay still */
+#content.swap .page > *:not(.pagehead):not(.hltools):not(.review):not(:has(.mdetail)):not(.gtable), #content.swap .mdetail > *, #content.swap .gtable > .grow2, #content.swap .gtable > .gsorted { animation: swapIn .2s ease-out both; }
 .setbody.swapin > section:not([hidden]) { animation: swapIn .22s ease-out both; }
 @keyframes swapIn { from { opacity: 0; transform: translateY(4px); } }
 /* sliding highlight for segmented controls, the game switch and settings tabs */

@@ -121,7 +121,7 @@ async function loadGame(id) { if (!cache.has(id)) cache.set(id, await api.game(i
 
 async function refresh() { games = await api.games(); render(); updateStatusBar();
   if (games[0] && !cache.has(games[0].id)) setTimeout(() => loadGame(games[0].id).catch(() => {}), 400); } // so the Games tab opens instantly
-function go(v, opts = {}) { view = v; Object.assign(ui, opts); $$(".rail button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); render(); $("#content").scrollTop = 0; }
+function go(v, opts = {}) { const same = v === view; view = v; Object.assign(ui, opts); $$(".rail button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); render(); if (!same) $("#content").scrollTop = 0; }
 // side menu: the current page fades out while the next one's data loads, then the new page rises in
 let navTimer = null;
 function navigate(v) {
@@ -171,26 +171,63 @@ function applyGame() {
   if (rv && r2) $("#sbGames").textContent = `${r2.games.length} Rivals 2 game${r2.games.length === 1 ? "" : "s"}`;
 
 }
+// ---- soft redraws: when something changes on the page you're already on, update only what changed instead of
+// rebuilding the page. Scroll positions, images, videos, open menus and running animations stay put.
+const MORPH_KEEP = (n) => n.nodeType === 1 && (n.classList.contains("seg-ind") || n.classList.contains("splitter"));
+const MORPH_KEEP_CLASS = ["has-ind", "has-banner"];
+function morph(from, html) { const t = document.createElement("template"); t.innerHTML = html; morphKids(from, t.content); }
+function morphKids(a, b) {
+  const an = [...a.childNodes].filter((n) => !MORPH_KEEP(n)), bn = [...b.childNodes];
+  for (let i = 0; i < bn.length; i++) { const x = an[i], y = bn[i];
+    if (!x) a.appendChild(y);
+    else if (x.nodeType === y.nodeType && (x.nodeType !== 1 || (x.tagName === y.tagName && (x.id || "") === (y.id || "")))) morphNode(x, y);
+    else a.replaceChild(y, x); }
+  for (let i = bn.length; i < an.length; i++) an[i].remove();
+}
+function morphNode(x, y) {
+  if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+  // a box that's filled in after drawing (portrait, clip, recap) stays as it is while it's for the same thing
+  if (x.dataset.filled && x.dataset.filled === y.dataset.fillkey) return;
+  for (const at of [...x.attributes]) if (!y.hasAttribute(at.name) && !(at.name === "style" && x.dataset.keepstyle) && !at.name.startsWith("data-filled")) x.removeAttribute(at.name);
+  for (const at of [...y.attributes]) { let v = at.value;
+    if (at.name === "class") { const k = MORPH_KEEP_CLASS.filter((c) => x.classList.contains(c) && !y.classList.contains(c)); if (k.length) v = (v + " " + k.join(" ")).trim(); }
+    if (at.name === "style" && x.dataset.keepstyle) continue;
+    if (x.getAttribute(at.name) !== v) x.setAttribute(at.name, v); }
+  const tag = x.tagName;
+  if (tag === "TEXTAREA") { if (x !== document.activeElement && x.value !== y.value) x.value = y.value; return; }
+  if (tag === "INPUT") { if (x !== document.activeElement && x.value !== y.value) x.value = y.value; if (x.checked !== y.checked) x.checked = y.checked; return; }
+  if (tag === "VIDEO" || tag === "CANVAS" || tag === "IMG") return;
+  morphKids(x, y);
+  if (tag === "SELECT") { const o = y.querySelector("option[selected]"); const v = o ? o.value : y.value; if (x.value !== v) x.value = v; }
+  if (tag === "DETAILS" && x.open !== y.open) x.open = y.open;
+}
+let softPaint = false;
+const paint = (el, html) => { if (softPaint) morph(el, html); else el.innerHTML = html; };
+let animClear = null;
+
 function render() {
   const el = $("#content");
   if ((view !== "games" || ui._drawerGame !== (cfg.game || "melee")) && $("#gdrawer") && !$("#gdrawer").hidden) closeDrawer();
   const entering = ui._lastView !== view + (cfg.game || "");
-  if (entering) { ui._lastView = view + (cfg.game || ""); el.classList.remove("enter", "swap"); void el.offsetWidth; el.classList.add("enter"); ui._countUp = true; }
-  else if (ui._swap) { el.classList.remove("enter", "swap"); void el.offsetWidth; el.classList.add("swap"); }
+  // the entrance / swap animation plays once; the class comes off afterwards so later redraws don't replay it
+  const anim = entering ? "enter" : ui._swap ? "swap" : null;
+  if (anim) { clearTimeout(animClear); el.classList.remove("enter", "swap"); void el.offsetWidth; el.classList.add(anim); animClear = setTimeout(() => el.classList.remove("enter", "swap"), anim === "enter" ? 750 : 400); }
+  if (entering) { ui._lastView = view + (cfg.game || ""); ui._countUp = true; }
   ui._swap = false;
+  softPaint = !entering && view !== "review";
   applyGame();
   if (cfg.game === "rivals" && view !== "settings") {
-    el.innerHTML = view === "games" ? renderR2Games() : view === "matchups" ? renderR2Matchups() : view === "review" ? renderR2Review()
-      : view === "highlights" ? renderR2Highlights() : view === "progress" ? renderR2Progress() : renderR2Home();
+    paint(el, view === "games" ? renderR2Games() : view === "matchups" ? renderR2Matchups() : view === "review" ? renderR2Review()
+      : view === "highlights" ? renderR2Highlights() : view === "progress" ? renderR2Progress() : renderR2Home());
     bindR2(el); bind(el); return;
   }
-  if (view === "home") el.innerHTML = renderHome();
+  if (view === "home") paint(el, renderHome());
   else if (view === "games") { renderGames(el); return; }
   else if (view === "review") el.innerHTML = renderReview();
-  else if (view === "progress") el.innerHTML = renderProgress();
-  else if (view === "matchups") el.innerHTML = renderMatchups();
-  else if (view === "highlights") { el.innerHTML = renderHighlights(); markHlClips(); }
-  else if (view === "settings") el.innerHTML = renderSettings();
+  else if (view === "progress") paint(el, renderProgress());
+  else if (view === "matchups") paint(el, renderMatchups());
+  else if (view === "highlights") { paint(el, renderHighlights()); markHlClips(); }
+  else if (view === "settings") paint(el, renderSettings());
   bind(el);
 }
 
@@ -231,7 +268,7 @@ function homeHero() {
     .sort((a, b) => b.score - a.score).slice(0, 3);
   const winp = (r) => (r.w + r.l ? Math.round((100 * r.w) / (r.w + r.l)) : null);
   return `<section class="hero">
-    <div class="hero-art" id="heroArt" data-char="${esc(main)}"><div class="hero-ph">${esc(main.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div></div>
+    <div class="hero-art" id="heroArt" data-char="${esc(main)}" data-fillkey="${esc(main)}"><div class="hero-ph">${esc(main.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div></div>
     <div class="hero-main">
       <div class="hero-top"><div><div class="eyebrow">Welcome back</div><h1>${esc(name)}</h1>
         <div class="sub">${cfg.connectCode ? esc(cfg.connectCode) + " · " : ""}${esc(main)} main · ${mine.length} games · last played ${day(games[0].startedAt)}</div></div>
@@ -248,13 +285,14 @@ function homeHero() {
       </div>
     </div></section>`;
 }
-async function loadHeroArt() {
+async function loadHeroArt(force) {
   const box = $("#heroArt"); if (!box) return; const ch = box.dataset.char;
+  if (!force && box.dataset.filled === box.dataset.fillkey) return; box.dataset.filled = box.dataset.fillkey;
   // default costume: the one you play most with this character
   const usual = +(topCounts(games.filter((g) => g.myChar === ch && g.myColor != null).map((g) => g.myColor), 1)[0]?.[0] || 0);
   const idx = (cfg.artCostume || {})[ch] ?? usual;
   const r = await api.charArt(ch, idx); if (!box.isConnected) return;
-  const pick = async () => { const c = await api.pickArt(ch); if (c) { cfg = c; loadHeroArt(); } };
+  const pick = async () => { const c = await api.pickArt(ch); if (c) { cfg = c; loadHeroArt(true); } };
   if (!r.found) {
     // no texture pack (or no portrait for this character in it): offer to use any image instead
     box.innerHTML = `<div class="hero-ph">${esc(ch.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div>
@@ -268,7 +306,7 @@ async function loadHeroArt() {
       ${r.custom ? `<button class="btn icon" data-artclear aria-label="Go back to the texture pack" title="Go back to the texture pack">↺</button>` : `<button class="btn icon" data-artpick aria-label="Use my own image" title="Use my own image">🖼</button>`}</div>`;
   $$("[data-cost]", box).forEach((b) => b.onclick = async () => { const n = r.index + +b.dataset.cost; cfg = await api.setConfig({ artCostume: { ...(cfg.artCostume || {}), [ch]: n } }); loadHeroArt(); });
   const pk = $("[data-artpick]", box); if (pk) pk.onclick = pick;
-  const cl = $("[data-artclear]", box); if (cl) cl.onclick = async () => { cfg = await api.clearArt(ch); loadHeroArt(); };
+  const cl = $("[data-artclear]", box); if (cl) cl.onclick = async () => { cfg = await api.clearArt(ch); loadHeroArt(true); };
 }
 // ---------------------------------------------------------------- setup checklist + next step (Melee and Rivals)
 function setupCard(items, game) {
@@ -468,14 +506,14 @@ function renderGames(el) {
     return sessHead(s, open, "data-gsess", { chip: (o) => chip(o, 20), trend: s.games.length > 1 ? `<small>L-cancel</small>${spark(s.games.map((g) => metricVals(aggSummaries([g])).lc))}` : "" })
       + (open ? `<div class="gsbody">${desc.map((g) => meleeRow(g)).join("")}</div>` : ""); }).join("")
     + (ss.length > ui.gsShow ? `<button class="gmore" data-gsmore>Show older sessions (${ss.length - ui.gsShow} more)</button>` : "");
-  el.innerHTML = `<div class="page gpage">${liveStrip()}
+  paint(el, `<div class="page gpage">${liveStrip()}
     <div class="pagehead"><div><h1>Games</h1><div class="sub">${pool.length} games · ${r.w}W – ${r.l}L · grouped by session</div></div><span class="end">${oppSelect()}</span></div>
-    ${gamesTable({ cols: MELEE_COLS(), sess, flat, sortKey: ui.gsort?.k, sortDir: ui.gsort?.d, onSortAttr: "data-gsort" })}</div>`;
+    ${gamesTable({ cols: MELEE_COLS(), sess, flat, sortKey: ui.gsort?.k, sortDir: ui.gsort?.d, onSortAttr: "data-gsort" })}</div>`);
   bind(el); bindGamesTable(el, { open: (id) => openGame(id), prefetch: (id) => { if (!cache.has(id)) loadGame(id).catch(() => {}); } });
   if (ui.gameOpen && ui.gameId) openGame(ui.gameId, { keepIfOpen: true });
 }
 function bindGamesTable(el, h) {
-  $$("[data-grow], [data-r2row]", el).forEach((b) => { const id = b.dataset.grow || b.dataset.r2row; b.onclick = () => h.open(id); b.addEventListener("pointerenter", () => h.prefetch && h.prefetch(id), { once: true }); });
+  $$("[data-grow], [data-r2row]", el).forEach((b) => { const id = b.dataset.grow || b.dataset.r2row; b.onclick = () => h.open(id); if (!b.dataset.pf) { b.dataset.pf = 1; b.addEventListener("pointerenter", () => h.prefetch && h.prefetch(b.dataset.grow || b.dataset.r2row), { once: true }); } });
   const keep = (fn) => { const y = $("#content").scrollTop; fn(); $("#content").scrollTop = y; };
   $$("[data-gsess]", el).forEach((b) => b.onclick = () => keep(() => { const k = b.dataset.gsess; ui.gsOpen.has(k) ? ui.gsOpen.delete(k) : ui.gsOpen.add(k); render(); }));
   $$("[data-gsmore]", el).forEach((b) => b.onclick = () => keep(() => { ui.gsShow += 12; render(); }));
@@ -523,9 +561,9 @@ function openGame(id, { keepIfOpen } = {}) {
   const changed = ui.gameId !== id; ui.gameId = id; ui.gameOpen = true; if (changed) ui.stock = "all";
   showDrawer(`${g.myChar} vs ${g.oppChar}`, (body) => fillGame(body), { swap: changed });
 }
-function fillGame(body) {
+function fillGame(body, soft) {
   const id = ui.gameId, g = games.find((x) => x.id === id), full = cache.get(id);
-  body.innerHTML = `${gameTop(g, full)}<div class="gdeep">${full ? gameDeep(full) : detailSkeleton()}</div>`; bind(body);
+  const html = `${gameTop(g, full)}<div class="gdeep">${full ? gameDeep(full) : detailSkeleton()}</div>`; if (soft) morph(body, html); else body.innerHTML = html; bind(body);
   if (!full) loadGame(id).then((f) => { if (ui.gameId !== id || !ui.gameOpen || !f) return; const dp = $(".gdeep", body); if (!dp) return; dp.innerHTML = gameDeep(f); dp.classList.add("fillin"); bind(dp); }).catch(() => {});
 }
 // ghost for the deep panels while the full game loads: two card shapes below the stats
@@ -1140,7 +1178,7 @@ function mergeHl(list) {
 function hlItem(h, big) {
   const k = hlKind(h), watch = hlWatchable(h);
   return `<article class="hlitem ${big ? "big" : ""}" style="--k:${HL_COLOR[k] || "var(--teal)"}">
-    <div class="hlmeta"><span class="hlkind">${esc(hlTag(h))}</span><span class="hlclip" data-hlclip="${esc(h.g.id)}|${h.frame}" hidden>● clip ready</span><span class="sub end">${big ? day(h.g.startedAt) + " · " : ""}${clock(h.g.startedAt)}</span></div>
+    <div class="hlmeta"><span class="hlkind">${esc(hlTag(h))}</span><span class="hlclip" data-hlclip="${esc(h.g.id)}|${h.frame}" ${hlClipKnown.get(`${h.g.id}|${h.frame}`) ? "" : "hidden"}>● clip ready</span><span class="sub end">${big ? day(h.g.startedAt) + " · " : ""}${clock(h.g.startedAt)}</span></div>
     <b class="hlt">${esc(h.title)}</b>${h.detail ? `<p class="sub">${esc(h.detail)}</p>` : ""}
     <div class="hlfoot">${chip(h.g.oppChar, 22, h.g.oppColor)}<span class="sub">vs ${esc(h.g.oppChar)} · ${esc(h.g.stage)}${watch ? ` · ${ftime(h.frame)}` : ""}</span>
       ${watch ? `<button class="btn primary end" data-hl="${esc(h.g.id)}|${h.frame}">▶ Watch</button>` : `<button class="btn end" data-hlgame="${esc(h.g.id)}">Open match</button>`}</div></article>`;
@@ -1170,10 +1208,11 @@ function renderHighlights() {
         ${l.length > 6 ? `<button class="linkbtn hlmore" data-hlmore="${esc(d)}">${open ? "Show fewer" : `Show ${l.length - 6} more`}</button>` : ""}</section>`; }).join("")}`}
   </div>`;
 }
+const hlClipKnown = new Map();
 async function markHlClips() {
   for (const el of $$("[data-hlclip]").slice(0, 80)) { const [gid, f] = el.dataset.hlclip.split("|");
     const [a, b] = await Promise.all([api.clipInfo({ gameId: gid, frame: +f }), api.clipInfo({ gameId: gid, frame: "full" })]);
-    el.hidden = !(a.has || b.has); }
+    hlClipKnown.set(el.dataset.hlclip, !!(a.has || b.has)); el.hidden = !(a.has || b.has); }
 }
 
 // ------------------------------------------------------------------ MATCHUPS
@@ -1527,8 +1566,9 @@ function renderSettingsInner() {
 const PANES = [[".games-layout:not(.rv-layout) > .glist", "games", 300], [".rv-layout > .glist", "review", 300], [".review > .mulist", "matchups", 240]];
 function addSplitters(el) {
   for (const [sel, key, def] of PANES) {
-    const pane = $(sel, el); if (!pane || pane.nextElementSibling?.classList.contains("splitter")) continue;
-    const w0 = (cfg.panes || {})[key]; if (w0) pane.style.cssText += `;flex:0 0 ${w0}px;width:${w0}px`;
+    const pane = $(sel, el); if (!pane) continue;
+    const w0 = (cfg.panes || {})[key]; if (w0) { pane.style.flex = `0 0 ${w0}px`; pane.style.width = `${w0}px`; }
+    if (pane.nextElementSibling?.classList.contains("splitter")) continue;
     const sp = document.createElement("div"); sp.className = "splitter"; sp.tabIndex = 0;
     sp.setAttribute("role", "separator"); sp.setAttribute("aria-orientation", "vertical"); sp.setAttribute("aria-label", `Resize the ${key} list`);
     sp.title = "Drag to resize (double-click to reset)"; pane.after(sp);
@@ -1649,7 +1689,7 @@ function bind(el) {
     $$("[data-prog]", el).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
     const t = $("#progTitle", el); if (t) t.textContent = m.name; slideSegs(el); });
   $$("[data-stock]", el).forEach((b) => b.onclick = async () => { ui.stock = b.dataset.stock === "all" ? "all" : +b.dataset.stock;
-    const body = b.closest(".gdbody"); if (!body) return render(); if (ui.stock !== "all") await loadGame(ui.gameId).catch(() => {}); const y = body.scrollTop; fillGame(body); body.scrollTop = y; });
+    const body = b.closest(".gdbody"); if (!body) return render(); if (ui.stock !== "all") await loadGame(ui.gameId).catch(() => {}); fillGame(body, true); });
   $$("[data-tab]", el).forEach((b) => b.onclick = () => { ui.tab = b.dataset.tab; ui.metric = null; render(); });
   $$("[data-metric]", el).forEach((b) => b.onclick = () => { ui.metric = b.dataset.metric; const card = b.closest(".sscard"), body = b.closest(".gdbody");
     if (!body) return render(); const g = games.find((x) => x.id === ui.gameId); const tmp = document.createElement("div"); tmp.innerHTML = gameTop(g, cache.get(ui.gameId));
@@ -1677,7 +1717,7 @@ function bind(el) {
   $$("[data-target]", el).forEach((i) => i.onchange = async () => { cfg = await api.setConfig({ targets: { [i.dataset.target]: +i.value } }); });
   $$("[data-set]", el).forEach((i) => {
     const ev = i.type === "range" ? "input" : "change";
-    i.addEventListener(ev, async () => {
+    i["on" + ev] = async () => {
       const k = i.dataset.set; let v = i.type === "checkbox" ? i.checked : i.type === "range" ? +i.value : i.value;
       if (k === "myPort") v = v ? +v : null;
       if (k === "clipsPerGame" || k === "clipsKeepDays" || k === "clipsIdleMin") v = +v;
@@ -1686,7 +1726,7 @@ function bind(el) {
       if (k === "theme") applyGame();
       if (k === "artSource") { const o = $("#artStatus"); if (o) o.textContent = "Updated, Home will use it next time you open it."; }
       if (k === "uiScale") { const b = i.parentElement.querySelector("b"); if (b) b.textContent = Math.round(v * 100) + "%"; }
-    });
+    };
   });
 }
 

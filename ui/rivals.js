@@ -59,7 +59,7 @@ function renderR2Home() {
     : lastG?.clip ? { icon: "▶", title: `Watch your last game vs ${lastG.opp?.name || "–"}`, why: lastG.stats ? `${lastG.stats.kos} KO · ${lastG.stats.deaths} deaths · ${Math.round(lastG.stats.dmgDealt)}% dealt` : "", action: "Open review", attr: `data-go="review"` }
     : tracked < 3 ? { icon: "▶", title: "Play a few games with Melee Coach open", why: "That's how it tracks game-by-game results, highlights and your progress.", action: "See your games", attr: `data-go="games"` }
     : { icon: "◎", title: "Check how this week is going", why: "Your win rate and K/D by week, and by character.", action: "Open progress", attr: `data-go="progress"` };
-  return `<div class="page">${r2Hero(rows, t)}${setupCard(setup, "rivals")}${nextStepCard(next)}<div id="r2Recap"></div>
+  return `<div class="page">${r2Hero(rows, t)}${setupCard(setup, "rivals")}${nextStepCard(next)}<div id="r2Recap" data-fillkey="${r2.games.length}"></div>
     <section class="card"><div class="card-head"><h2>All time</h2><span class="sub">from the game's own stats, which count leaving a game as a loss; game-by-game records here leave those out</span></div>
       <div class="mustats">
         ${tile("Record", `${t.w || 0}–${t.l || 0}`, `${fmt(pct(t.w, t.m), "%")} wins`, pct(t.w, t.m) >= 50 ? "var(--teal)" : "var(--red)")}
@@ -87,8 +87,8 @@ function r2Hero(rows, t) {
   const main = rows.find((r) => r.c.name !== "Random pick") || rows[0];
   const latest = r2.games[0]; const best = r2Highlights().slice(0, 3);
   const name = main?.c.name || "Your main";
-  return `<section class="hero r2hero" id="r2Hero">
-    <div class="hero-art" id="r2Art" data-key="r2:${esc(name)}"><div class="hero-ph">${esc(initials(name))}</div></div>
+  return `<section class="hero r2hero ${r2BannerUrl ? "has-banner" : ""}" id="r2Hero" ${r2BannerUrl ? `style="--banner:url(&quot;${r2BannerUrl}&quot;)"` : ""}>
+    <div class="hero-art" id="r2Art" data-key="r2:${esc(name)}" data-fillkey="r2:${esc(name)}"><div class="hero-ph">${esc(initials(name))}</div></div>
     <div class="hero-main">
       <div class="hero-top"><div><div class="eyebrow">Rivals of Aether II</div><h1>${esc(r2.tag || "Player")}</h1>
         <div class="sub">${esc(name)} main · ${r2.games.length} games tracked · ${t.m || 0} matches in the game's stats</div></div>
@@ -106,7 +106,7 @@ function r2Hero(rows, t) {
       </div></div></section>`;
 }
 async function loadR2Recap() {
-  const box = $("#r2Recap"); if (!box) return; const r = await api.r2Recap(); if (!r || !box.isConnected) return;
+  const box = $("#r2Recap"); if (!box || box.dataset.filled === box.dataset.fillkey) return; box.dataset.filled = box.dataset.fillkey; const r = await api.r2Recap(); if (!r || !box.isConnected) return;
   const mins = Math.max(1, Math.round((r.endMs - r.startMs) / 60e3)), kd = r.deaths ? (r.kos / r.deaths).toFixed(2) : r.kos ? "∞" : "–";
   const b = r.best;
   box.innerHTML = `<section class="card r2recap"><div class="card-head"><div><div class="eyebrow">Last session</div><h2 style="margin:2px 0 0">${new Date(r.startMs).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })} · ${r.n} games · ${mins < 90 ? mins + " min" : (mins / 60).toFixed(1) + " h"}</h2></div></div>
@@ -121,18 +121,20 @@ async function loadR2Recap() {
       ${r.topOpp ? `<div><span class="eyebrow">Most faced</span><br><b>${esc(r.topOpp[0])}</b> <span class="sub">${r.topOpp[1]} game${r.topOpp[1] === 1 ? "" : "s"}</span></div>` : ""}</div></section>`;
   $$("[data-clipfile]", box).forEach((x) => x.onclick = async () => { const url = await api.clipUrl(x.dataset.clipfile); if (url) showVideo(url, x.dataset.title || "Clip"); });
 }
-async function loadR2Hero() {
+let r2BannerUrl = null;
+async function loadR2Hero(force) {
   loadR2Recap();
   const hero = $("#r2Hero"); if (!hero) return;
-  const banner = await api.r2Banner(); if (banner && hero.isConnected) { hero.style.setProperty("--banner", `url("${banner}")`); hero.classList.add("has-banner"); }
-  const box = $("#r2Art"); const k = box.dataset.key; const r = await api.customArt(k); if (!box.isConnected) return;
-  const pick = async () => { const c = await api.pickArt(k); if (c) { cfg = c; loadR2Hero(); } };
+  if (!r2BannerUrl) { const banner = await api.r2Banner(); if (banner) { r2BannerUrl = banner; if (hero.isConnected) { hero.style.setProperty("--banner", `url("${banner}")`); hero.classList.add("has-banner"); } } }
+  const box = $("#r2Art"); if (!box) return; const k = box.dataset.key;
+  if (!force && box.dataset.filled === box.dataset.fillkey) return; box.dataset.filled = box.dataset.fillkey; const r = await api.customArt(k); if (!box.isConnected) return;
+  const pick = async () => { const c = await api.pickArt(k); if (c) { cfg = c; loadR2Hero(true); } };
   if (!r?.found) {
     box.innerHTML = `<div class="hero-ph">${esc(initials(k.slice(3)))}</div><div class="hero-none"><b>Add your main</b><span>Rivals 2 keeps its art inside the game files, so pick any image of ${esc(k.slice(3))}.</span><button class="btn" data-artpick>Choose image…</button></div>`;
     $("[data-artpick]", box).onclick = pick; return;
   }
   box.innerHTML = `<img src="${r.data}" alt="${esc(k.slice(3))}"><div class="hero-cost"><button class="btn icon" data-artpick aria-label="Change image" title="Change image">🖼</button><button class="btn icon" data-artclear aria-label="Remove image" title="Remove image">↺</button></div>`;
-  $("[data-artpick]", box).onclick = pick; $("[data-artclear]", box).onclick = async () => { cfg = await api.clearArt(k); loadR2Hero(); };
+  $("[data-artpick]", box).onclick = pick; $("[data-artclear]", box).onclick = async () => { cfg = await api.clearArt(k); loadR2Hero(true); };
 }
 
 // ---------------------------------------------------------------- highlights (from per-game stats)
@@ -194,13 +196,13 @@ function renderR2Review() {
     <div class="gdetail"><div class="page rvpage">
       ${cur ? `<section class="card rvplayer"><div class="card-head">${r2chip(cur.opp, 30)}<div><b style="font-size:15px">${r2name(cur.me)} vs ${cur.opp ? r2name(cur.opp) : "–"}</b>
           <div class="sub">${day(cur.startedAt)}, ${clock(cur.startedAt)} · ${esc(cur.stage)} · ${secs(cur.durationSec)}${cur.stats ? ` · ${cur.stats.kos} KO · ${cur.stats.deaths} deaths · ${Math.round(cur.stats.dmgDealt)}% dealt` : ""}</div></div></div>
-        <div class="clipbox" id="r2Clip" data-file="${esc(cur.clip)}" style="margin-top:14px"><div class="viewer-ph"><div class="sub">Loading clip…</div></div></div></section>`
+        <div class="clipbox" id="r2Clip" data-file="${esc(cur.clip)}" data-fillkey="${esc(cur.clip)}" style="margin-top:14px"><div class="viewer-ph"><div class="sub">Loading clip…</div></div></div></section>`
       : `<div class="card empty"><h2 style="color:var(--text);margin-bottom:6px">No clips yet</h2>Turn on OBS clips in Settings and Melee Coach saves OBS's replay buffer after every Rivals 2 game, so you can watch it here.
           <div style="margin-top:14px"><button class="btn primary" data-go="settings">Set up OBS clips</button></div></div>`}
     </div></div></div>`;
 }
 async function loadR2Clip() {
-  const box = $("#r2Clip"); if (!box) return; const url = await api.clipUrl(box.dataset.file); if (!box.isConnected) return;
+  const box = $("#r2Clip"); if (!box || box.dataset.filled === box.dataset.fillkey) return; box.dataset.filled = box.dataset.fillkey; const url = await api.clipUrl(box.dataset.file); if (!box.isConnected) return;
   box.innerHTML = url ? `<div class="player" style="--player-h:${cfg.playerH || 60}vh"><video src="${url}" controls autoplay playsinline></video></div>` : `<div class="viewer-ph"><div class="sub">That clip file isn't there anymore.</div></div>`;
   const v = $("video", box); if (v) { v.volume = cfg.clipVolume ?? 1; v.muted = !!cfg.clipMuted; }
 }

@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.24.0",
+  "version": "0.24.1",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,10 +71,10 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Character head icons on the Games, Review and Matchups tabs (and Home, Highlights, scouting): read from your own Slippi Launcher install, nothing bundled. Without Slippi Launcher, the letter badges stay",
-    "Each game shows the costume that was actually used: yours now, and your opponent's for games played from this version on",
-    "The game drawer header shows both characters' heads",
-    "Fix: rows inside a session no longer show the date"
+    "Smoother app: toggles, filters, sorting and live updates now only change what changed instead of redrawing the whole page. Scroll position, images, clips and open sections stay put",
+    "The page entrance animation plays once when you open a page, and no longer replays when something on the page changes",
+    "Picking a character in Matchups fades just the detail panel; the list stays still",
+    "Home portraits, the Rivals banner and recap, and Highlights clip tags no longer blink when the page updates"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }
