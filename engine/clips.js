@@ -3,7 +3,18 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Windows keeps a file locked until the program that wrote it has fully let go; wait until we can open it ourselves.
+async function waitUnlocked(files, ms = 15000) {
+  const until = Date.now() + ms;
+  for (const f of files) {
+    while (fs.existsSync(f)) {
+      try { const fd = fs.openSync(f, "r+"); fs.closeSync(fd); break; }
+      catch (e) { if (!/EBUSY|EPERM|EACCES/.test(e.code || "") || Date.now() > until) break; await sleep(250); }
+    }
+  }
+}
 
 const FPS = 60;
 const PRE = 180, POST = 120; // 3 s before, 2 s after the moment
@@ -211,6 +222,7 @@ class ClipRenderer {
       const vids = fs.existsSync(frames) ? fs.readdirSync(frames).filter((f) => /^framedump\d+\.avi$/.test(f)).sort((a, b) => parseInt(a.slice(9)) - parseInt(b.slice(9))) : [];
       if (!vids.length) { this.writeLog([`no video in ${frames}`]); throw new Error("Dolphin played the replay but didn't record any video."); }
       const wav = fs.existsSync(path.join(audio, "dspdump.wav")) ? path.join(audio, "dspdump.wav") : null;
+      await waitUnlocked([...(wav ? [wav] : []), ...vids.map((v) => path.join(frames, v))]);
       if (fast) { // audio and video dumps must agree in length, or this machine can't record unthrottled
         const dv = await probeDuration(this.ffmpeg, path.join(frames, vids[vids.length - 1])), da = wav ? await probeDuration(this.ffmpeg, wav) : dv;
         const ok = vids.length === 1 && dv > 0 && da > 0 && Math.abs(dv - da) / dv < 0.02;
@@ -228,7 +240,11 @@ class ClipRenderer {
       progress && progress(99, "encoding");
       args.push("-vf", "fps=60,scale=-2:720:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", String(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         "-c:a", "aac", "-b:a", "160k", "-t", secs.toFixed(3), tmp);
-      await run(this.ffmpeg, args);
+      for (let attempt = 1; ; attempt++) {
+        try { await run(this.ffmpeg, args); break; }
+        catch (e) { if (attempt >= 3 || !/Permission denied|being used/i.test(e.message)) throw e;
+          this.writeLog([`files still locked, retrying (${attempt})`]); await sleep(2000 * attempt); await waitUnlocked([...(wav ? [wav] : []), ...vids.map((v) => path.join(frames, v))]); }
+      }
       fs.renameSync(tmp, out);
       // raw Dolphin dumps are hundreds of MB; only the trimmed mp4 is kept
       fs.rmSync(frames, { recursive: true, force: true }); fs.rmSync(audio, { recursive: true, force: true });
@@ -244,7 +260,14 @@ class ClipRenderer {
       const p = spawn(exe, ["-i", comm, "-b", "-e", iso, "--cout"], { cwd: this.work, windowsHide: true }); this.proc = p;
       let lastPct = -1, lastFrame = null, finished = false, buf = "";
       const t0 = Date.now();
-      const done = (err) => { if (finished) return; finished = true; clearTimeout(t); try { p.kill(); } catch {} setTimeout(() => (err ? reject(err) : resolve()), 800); };
+      const done = (err) => { if (finished) return; finished = true; clearTimeout(t);
+        const exited = new Promise((r) => { if (p.exitCode !== null || p.signalCode) return r(); p.once("exit", r); setTimeout(r, 8000); });
+        try { p.kill(); } catch {}
+        exited.then(async () => {
+          if (p.exitCode === null && !p.signalCode && process.platform === "win32") { // still running: close it and anything it started
+            logLines.push("Dolphin didn't close, forcing it"); try { spawnSync("taskkill", ["/pid", String(p.pid), "/T", "/F"], { windowsHide: true }); } catch {} await sleep(600); }
+          err ? reject(err) : resolve();
+        }); };
       // Fallback if Dolphin never reports frames: stop after a generous wait and use whatever video it recorded.
       const framesDir = path.join(this.work, "User", "Dump", "Frames");
       const hasVideo = () => { try { return fs.readdirSync(framesDir).some((f) => /\.avi$/i.test(f)); } catch { return false; } };

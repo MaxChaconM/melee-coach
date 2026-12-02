@@ -1,11 +1,9 @@
 {
-  "version": "0.25.0",
+  "version": "0.25.1",
   "notes": [
-    "Launch intro: the logo assembles itself when the app opens (ring, cap, then the C), then flies into the top bar as the page rises in. Click or press any key to skip",
-    "Updates at launch: the app checks while the intro plays, installs any update and restarts into it by itself. No more going to Settings (you can turn this off in Settings → Updates)",
-    "First-run setup guide: pick your game, see what Melee Coach found (replays, connect code from Slippi, your main, character icons, clip playback), choose your coaching options, done",
-    "Settings → Updates: Replay intro and Run setup guide again"
+    "Fix: recording a full match (or a clip) failed at the very end on some PCs. Melee Coach now waits for Slippi Dolphin to fully close and release its audio file before making the video, closes it by force if it hangs, and retries if Windows still holds the file",
+    "The app log no longer fills up with a harmless Slippi connection message every few seconds"
   ],
-  "file": "updates/app-0.25.0.mcupd",
+  "file": "updates/app-0.25.1.mcupd",
   "installer": false
 }

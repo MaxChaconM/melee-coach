@@ -16,7 +16,10 @@ const CFG_FILE = path.join(USER, "config.json");
 const LOG_FILE = path.join(USER, "app.log");
 try { if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 2e6) fs.renameSync(LOG_FILE, LOG_FILE.replace(/\.log$/, ".old.log")); } catch {}
 for (const lvl of ["log", "warn", "error"]) { const orig = console[lvl].bind(console);
-  console[lvl] = (...a) => { orig(...a); try { fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} ${lvl === "log" ? "" : lvl.toUpperCase() + " "}${a.map((x) => (x instanceof Error ? x.stack : typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`); } catch {} }; }
+  console[lvl] = (...a) => { orig(...a);
+    // the Slippi connection library prints this every retry while Dolphin isn't open; it's not a problem, so keep it out of the log
+    if (a.length === 1 && a[0] instanceof Error && a[0].message === "failed" && /enet/.test(a[0].stack || "")) return;
+    try { fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} ${lvl === "log" ? "" : lvl.toUpperCase() + " "}${a.map((x) => (x instanceof Error ? x.stack : typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`); } catch {} }; }
 process.on("uncaughtException", (e) => console.error("[uncaught]", e));
 process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
 const DEFAULTS = {
