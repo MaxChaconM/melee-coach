@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.30.0",
+  "version": "0.30.1",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,9 +71,7 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Move games to another PC (Settings → Replays & clips): export all your games to one .mcgames file, carry it over, and import it on the other PC. Nothing goes online",
-    "Optionally include the replay files, so videos and clips of those games work on the other PC too",
-    "Importing skips games that are already there, so you can import the same file twice safely. Your controller history comes along"
+    "Fix: the gold ring in the launch animation now closes completely (a few pixels were missing at the top-left corner)"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }
