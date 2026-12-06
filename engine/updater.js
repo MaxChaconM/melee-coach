@@ -22,12 +22,16 @@ const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").m
 async function checkAndApply({ repo, current, appDir, log = () => {} }) {
   if (!repo) return { state: "off" };
   // 1) updates/latest.json on the main branch (pushing is enough to publish)
-  let man = null;
-  try { man = await get(`https://raw.githubusercontent.com/${repo}/main/updates/latest.json?t=${Date.now()}`); } catch {}
+  // GitHub's file server caches main/... for about 5 minutes, so a fresh release could go unseen. We ask the API for
+  // the newest commit first and read the files at that exact commit (a unique address that's never stale).
+  let man = null, ref = "main";
+  try { const c = await get(`https://api.github.com/repos/${repo}/commits/main`); if (/^[0-9a-f]{40}$/.test(c?.sha || "")) ref = c.sha; } catch {}
+  try { man = await get(`https://raw.githubusercontent.com/${repo}/${ref}/updates/latest.json?t=${Date.now()}`); } catch {}
+  if (!man && ref !== "main") try { ref = "main"; man = await get(`https://raw.githubusercontent.com/${repo}/main/updates/latest.json?t=${Date.now()}`); } catch {}
   if (man && man.version) {
     if (!newer(man.version, current)) return { state: "current", version: current };
     if (man.installer) return { state: "installer", version: man.version, url: `https://github.com/${repo}/releases` };
-    const pack = JSON.parse(zlib.gunzipSync(await get(`https://raw.githubusercontent.com/${repo}/main/${man.file}`, false)).toString("utf8"));
+    const pack = JSON.parse(zlib.gunzipSync(await get(`https://raw.githubusercontent.com/${repo}/${ref}/${man.file}`, false)).toString("utf8"));
     if (pack.version !== man.version || !pack.files) throw new Error("Update package looks wrong.");
     applyPack(pack, appDir); log(`[update] applied ${man.version}`);
     return { state: "applied", version: man.version };
