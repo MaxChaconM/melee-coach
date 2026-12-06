@@ -3,7 +3,7 @@ const api = window.coach;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : null);
-let ctx = {}, live = null, inGame = false;
+let ctx = {}, live = null, inGame = false, gent = { ok: 0, n: 0, last: null, at: 0 };
 const tone = (v, good, ok, lowBetter) => v == null ? "" : lowBetter ? (v <= good ? "good" : v <= ok ? "mid" : "bad") : (v >= good ? "good" : v >= ok ? "mid" : "bad");
 function draw() {
   document.body.classList.toggle("rivals", ctx.game === "rivals");
@@ -28,12 +28,17 @@ function draw() {
       <div class="mt"><label>L-cancels</label><b>${s.lc == null ? "–" : s.lc + "%"}</b></div><div class="mt"><label>Techs missed</label><b>${s.tech == null ? "–" : s.tech + "%"}</b></div>`;
   }
   const sc = ctx.scout;
+  // Gentleman aid: right after an attempt, the foot shows how it went (and this game's count)
+  if (inGame && gent.last && Date.now() - gent.at < 4000) { const g = gent.last;
+    $("#mfoot").innerHTML = g.ok ? `<span class="good">Gentleman ✓</span> <span class="k">${gent.ok}/${gent.n} this game</span>`
+      : `<span class="bad">Rapid jab</span>${g.presses ? ` <span class="k">· ${g.presses} A presses counted</span>` : ""} <span class="k">· ${gent.ok}/${gent.n}</span>`; return; }
   $("#mfoot").innerHTML = inGame && sc ? (sc.first ? `<span class="k">First game</span> vs ${esc(sc.name)}` : `<span class="k">${esc(sc.name)} ${sc.w}–${sc.l}:</span> ${esc(sc.read || "no reads yet")}`)
     : ctx.focus ? `<span class="k">Focus:</span> ${esc(ctx.focus)}` : "";
 }
 api.on("mini", (d) => { ctx = { ...ctx, ...d }; draw(); });
 api.on("live", (s) => { live = s; inGame = true; draw(); });
-api.on("gameStart", () => { inGame = true; live = null; draw(); });
+api.on("gameStart", () => { inGame = true; live = null; gent = { ok: 0, n: 0, last: null, at: 0 }; draw(); });
+api.on("aidEvent", (e) => { if (e?.type !== "gentleman") return; gent.n++; if (e.ok) gent.ok++; gent.last = e; gent.at = Date.now(); draw(); setTimeout(draw, 4100); });
 api.on("gameEnd", () => { inGame = false; draw(); });
 $("#mclose").onclick = () => api.miniToggle(false);
 $("#mexpand").onclick = () => api.showMain();

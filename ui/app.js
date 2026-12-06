@@ -268,7 +268,7 @@ function homeHero() {
     .sort((a, b) => b.score - a.score).slice(0, 3);
   const winp = (r) => (r.w + r.l ? Math.round((100 * r.w) / (r.w + r.l)) : null);
   return `<section class="hero">
-    <div class="hero-art" id="heroArt" data-char="${esc(main)}" data-fillkey="${esc(main)}"><div class="hero-ph">${esc(main.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div></div>
+    <div class="hero-art" id="heroArt" data-char="${esc(main)}" data-fillkey="${esc(main)}:${(cfg.artCostume || {})[main] ?? "-"}:${esc((cfg.artCustom || {})[main] || "")}"><div class="hero-ph">${esc(main.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div></div>
     <div class="hero-main">
       <div class="hero-top"><div><div class="eyebrow">Welcome back</div><h1>${esc(name)}</h1>
         <div class="sub">${cfg.connectCode ? esc(cfg.connectCode) + " · " : ""}${esc(main)} main · ${mine.length} games · last played ${day(games[0].startedAt)}</div></div>
@@ -304,7 +304,7 @@ async function loadHeroArt(force) {
   box.innerHTML = `<img src="${r.data}" alt="${esc(ch)}" class="${r.vanilla ? "px" : ""}"><span class="hero-pack">${esc(r.vanilla ? "Default art" : r.pack || "")}</span>
     <div class="hero-cost">${r.count > 1 ? `<button class="btn icon" data-cost="-1" aria-label="Previous costume">‹</button><span>${r.index + 1}/${r.count}</span><button class="btn icon" data-cost="1" aria-label="Next costume">›</button>` : ""}
       ${r.custom ? `<button class="btn icon" data-artclear aria-label="Go back to the texture pack" title="Go back to the texture pack">↺</button>` : `<button class="btn icon" data-artpick aria-label="Use my own image" title="Use my own image">🖼</button>`}</div>`;
-  $$("[data-cost]", box).forEach((b) => b.onclick = async () => { const n = r.index + +b.dataset.cost; cfg = await api.setConfig({ artCostume: { ...(cfg.artCostume || {}), [ch]: n } }); loadHeroArt(); });
+  $$("[data-cost]", box).forEach((b) => b.onclick = async () => { const n = r.index + +b.dataset.cost; cfg = await api.setConfig({ artCostume: { ...(cfg.artCostume || {}), [ch]: n } }); loadHeroArt(true); });
   const pk = $("[data-artpick]", box); if (pk) pk.onclick = pick;
   const cl = $("[data-artclear]", box); if (cl) cl.onclick = async () => { cfg = await api.clearArt(ch); loadHeroArt(true); };
 }
@@ -1484,6 +1484,11 @@ function renderSettingsInner() {
           <option value="off" ${(cfg.aids?.techDing || "off") === "off" ? "selected" : ""}>Off</option>
           <option value="training" ${cfg.aids?.techDing === "training" ? "selected" : ""}>Training only (vs CPU)</option>
           <option value="always" ${cfg.aids?.techDing === "always" ? "selected" : ""}>Always</option></select> <button class="btn icon aidbtn" data-test="ding_tech" aria-label="Play this sound" data-tip="Play this sound"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button> <span class="sndpick" data-sndkey="ding_tech">${(cfg.aidSounds || {}).ding_tech ? `<span class="sub" title="${esc(cfg.aidSounds.ding_tech)}">${esc(cfg.aidSounds.ding_tech.split(/[\\/]/).pop())}</span> <button class="btn icon aidbtn" data-tip="Go back to the built-in sound" aria-label="Use the built-in sound" data-sndclear="ding_tech"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : `<button class="btn icon aidbtn" data-tip="Use your own sound file (WAV, MP3, OGG…)" aria-label="Use your own sound file" data-sndpick="ding_tech"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>`}</span></div>
+        <label class="k" for="aid-gentDing">Ding on a Gentleman <span class="sub">(Falcon)</span></label><div><select id="aid-gentDing" data-aid="gentDing">
+          <option value="off" ${(cfg.aids?.gentDing || "off") === "off" ? "selected" : ""}>Off</option>
+          <option value="training" ${cfg.aids?.gentDing === "training" ? "selected" : ""}>Training only (vs CPU)</option>
+          <option value="always" ${cfg.aids?.gentDing === "always" ? "selected" : ""}>Always</option></select> <button class="btn icon aidbtn" data-test="ding_gent" aria-label="Play this sound" data-tip="Play this sound"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button> <span class="sndpick" data-sndkey="ding_gent">${(cfg.aidSounds || {}).ding_gent ? `<span class="sub" title="${esc(cfg.aidSounds.ding_gent)}">${esc(cfg.aidSounds.ding_gent.split(/[\\/]/).pop())}</span> <button class="btn icon aidbtn" data-tip="Go back to the built-in sound" aria-label="Use the built-in sound" data-sndclear="ding_gent"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : `<button class="btn icon aidbtn" data-tip="Use your own sound file (WAV, MP3, OGG…)" aria-label="Use your own sound file" data-sndpick="ding_gent"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>`}</span>
+          <div class="h">Three rising notes when the jab ends on the knee. Rapid jab comes out when Melee counts a 4th A press; presses during the hit freeze don't count.</div></div>
         <span class="k aid-group">Timing</span><div class="sub">A soft cue right before the window opens, so you learn the rhythm. It's predicted from your fall speed and the stage, so it's a guide, not frame-perfect.</div>
         <label class="k" for="aid-lcTiming">When to press L (L-cancel)</label><div><select id="aid-lcTiming" data-aid="lcTiming">
           <option value="off" ${(cfg.aids?.lcTiming || "off") === "off" ? "selected" : ""}>Off</option>
@@ -1498,12 +1503,14 @@ function renderSettingsInner() {
         <span class="k aid-group">Mistakes</span><div class="sub">Optional, in case you prefer to hear misses.</div>
         <span class="k">Missed L-cancel</span><div>${sw("callouts.lcancel", "Low buzz", cfg.callouts?.lcancel)} <button class="btn icon aidbtn" data-test="lcancel_miss" aria-label="Play this sound" data-tip="Play this sound"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button> <span class="sndpick" data-sndkey="lcancel_miss">${(cfg.aidSounds || {}).lcancel_miss ? `<span class="sub" title="${esc(cfg.aidSounds.lcancel_miss)}">${esc(cfg.aidSounds.lcancel_miss.split(/[\\/]/).pop())}</span> <button class="btn icon aidbtn" data-tip="Go back to the built-in sound" aria-label="Use the built-in sound" data-sndclear="lcancel_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : `<button class="btn icon aidbtn" data-tip="Use your own sound file (WAV, MP3, OGG…)" aria-label="Use your own sound file" data-sndpick="lcancel_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>`}</span></div>
         <span class="k">Missed tech</span><div>${sw("callouts.missedTech", "Two-note sound", cfg.callouts?.missedTech)} <button class="btn icon aidbtn" data-test="tech_miss" aria-label="Play this sound" data-tip="Play this sound"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button> <span class="sndpick" data-sndkey="tech_miss">${(cfg.aidSounds || {}).tech_miss ? `<span class="sub" title="${esc(cfg.aidSounds.tech_miss)}">${esc(cfg.aidSounds.tech_miss.split(/[\\/]/).pop())}</span> <button class="btn icon aidbtn" data-tip="Go back to the built-in sound" aria-label="Use the built-in sound" data-sndclear="tech_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : `<button class="btn icon aidbtn" data-tip="Use your own sound file (WAV, MP3, OGG…)" aria-label="Use your own sound file" data-sndpick="tech_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>`}</span></div>
+        <span class="k">Rapid jab instead of Gentleman</span><div>${sw("callouts.gentMiss", "Low falling notes", cfg.callouts?.gentMiss)} <button class="btn icon aidbtn" data-test="gent_miss" aria-label="Play this sound" data-tip="Play this sound"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button> <span class="sndpick" data-sndkey="gent_miss">${(cfg.aidSounds || {}).gent_miss ? `<span class="sub" title="${esc(cfg.aidSounds.gent_miss)}">${esc(cfg.aidSounds.gent_miss.split(/[\\/]/).pop())}</span> <button class="btn icon aidbtn" data-tip="Go back to the built-in sound" aria-label="Use the built-in sound" data-sndclear="gent_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : `<button class="btn icon aidbtn" data-tip="Use your own sound file (WAV, MP3, OGG…)" aria-label="Use your own sound file" data-sndpick="gent_miss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>`}</span></div>
         <span class="k aid-group">Scouting</span><div class="sub">When an online game starts against someone you've played, show your record and their habits.</div>
         <span class="k">Scouting card</span><div>${sw("scout.on", "Show it in Melee Coach", cfg.scout?.on !== false)}</div>
         <span class="k">Notification</span><div>${sw("scout.notify", "Also send a Windows notification", cfg.scout?.notify !== false)}</div>
         <span class="k">Voice</span><div>${sw("scout.voice", "Read the record and top read out loud", !!cfg.scout?.voice)}</div>
         <span class="k aid-group">General</span><div class="h">Any aid can use your own sound file instead of the built-in tone, for example sounds you've extracted from your own copy of Melee with a tool like MeleeSsm.</div>
-        <label class="k" for="vol">Volume</label><div><input id="vol" type="range" min="0" max="1" step="0.05" data-set="cueVolume" value="${cfg.cueVolume}"></div>
+        <label class="k" for="vol">Volume</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="vol" type="range" min="0" max="2" step="0.05" data-set="cueVolume" value="${cfg.cueVolume}"><b class="volpct">${Math.round((cfg.cueVolume ?? 1) * 100)}%</b>
+          <div class="h" style="flex-basis:100%">Above 100% makes the aids louder than the game. Tip: turning Melee's music down in Dolphin (or in Melee's sound options) helps the most.</div></div>
         <span class="k">Voice</span><div>${sw("voice", "Say “Coach connected” when the game is found", cfg.voice)}</div>
       </div></section>
     <section class="card"><h2>App</h2><div class="set" style="margin-top:14px">
@@ -1729,15 +1736,28 @@ function bind(el) {
       cfg = await api.setConfig(patch);
       if (k === "theme") applyGame();
       if (k === "artSource") { const o = $("#artStatus"); if (o) o.textContent = "Updated, Home will use it next time you open it."; }
-      if (k === "uiScale") { const b = i.parentElement.querySelector("b"); if (b) b.textContent = Math.round(v * 100) + "%"; }
+      if (k === "uiScale" || k === "cueVolume") { const b = i.parentElement.querySelector("b"); if (b) b.textContent = Math.round(v * 100) + "%"; }
+      if (k === "cueVolume") { clearTimeout(volTest); volTest = setTimeout(() => playCue("ding"), 120); }
     };
   });
 }
 
 // ------------------------------------------------------------------ audio (Web Audio, low latency)
+let volTest = null; // dragging the aid volume plays a ding so you can hear the level
 let actx = null;
 // your own sound files (Settings → Aids), decoded once and cached; the built-in tones are the fallback
-const SOUND_KEY = { ding: "ding", lcancel_hit: "ding", ding_tech: "ding_tech", cue_lc: "cue_lc", cue_tech: "cue_tech", lcancel_miss: "lcancel_miss", tech_miss: "tech_miss" };
+const SOUND_KEY = { ding: "ding", lcancel_hit: "ding", ding_tech: "ding_tech", cue_lc: "cue_lc", cue_tech: "cue_tech", lcancel_miss: "lcancel_miss", tech_miss: "tech_miss", ding_gent: "ding_gent", gent_miss: "gent_miss" };
+// All aid sounds go through one output: a volume (up to 200%) and a limiter, so they can be loud enough to hear over
+// Melee's music and hit sounds without crackling.
+let aidOut = null;
+function aidBus() {
+  actx ||= new AudioContext();
+  if (!aidOut) { const g = actx.createGain(), lim = actx.createDynamicsCompressor();
+    lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+    g.connect(lim).connect(actx.destination); aidOut = g; }
+  aidOut.gain.value = Math.max(0, cfg.cueVolume ?? 1) * 2;
+  return aidOut;
+}
 const soundBufs = new Map();
 async function loadCustomSound(k) {
   const f = (cfg.aidSounds || {})[k]; if (!f) { soundBufs.delete(k); return null; }
@@ -1748,7 +1768,7 @@ function preloadSounds() { for (const k of Object.keys(cfg.aidSounds || {})) loa
 function playCue(name) {
   const k = SOUND_KEY[name]; const c = k && soundBufs.get(k);
   if (c && c.file === (cfg.aidSounds || {})[k]) {
-    try { const src = actx.createBufferSource(), g = actx.createGain(); g.gain.value = (cfg.cueVolume ?? 0.6) * 1.4; src.buffer = c.buf; src.connect(g).connect(actx.destination); src.start(); return; } catch {}
+    try { const src = actx.createBufferSource(); src.buffer = c.buf; src.connect(aidBus()); src.start(); return; } catch {}
   }
   if (k && (cfg.aidSounds || {})[k]) loadCustomSound(k); // first use: decode now, play the built-in this once
   playTone(name);
@@ -1756,7 +1776,7 @@ function playCue(name) {
 function playTone(name) {
   try {
     actx ||= new AudioContext();
-    const t0 = actx.currentTime + 0.003, vol = (cfg.cueVolume ?? 0.6) * 0.5, out = actx.destination;
+    const out = aidBus(), t0 = actx.currentTime + 0.003, vol = 0.55;
     // bell-like tone: a few sine partials with a fast attack and exponential decay (original sound, not from the game)
     const bell = (f, dur, gain = 1, partials = [[1, 1], [2.76, 0.35], [5.4, 0.12]], at = t0) => {
       for (const [m, g] of partials) { const o = actx.createOscillator(), a = actx.createGain(); o.type = "sine"; o.frequency.value = f * m;
@@ -1766,8 +1786,12 @@ function playTone(name) {
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.setValueAtTime(vol, t + d - 0.006); g.gain.linearRampToValueAtTime(0, t + d);
         o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.01); } t += d; } };
     switch (name) {
-      case "ding": case "lcancel_hit": bell(1760, 0.32, 0.9); bell(2637, 0.22, 0.45, [[1, 1]], t0 + 0.045); break; // two-step chime
-      case "ding_tech": bell(1319, 0.34, 0.9); bell(1976, 0.24, 0.45, [[1, 1]], t0 + 0.045); break;
+      // bright two-step chimes with extra upper partials, so they cut through music and hit sounds
+      case "ding": case "lcancel_hit": bell(1760, 0.42, 1, [[1, 1], [2, 0.4], [3, 0.18], [5.4, 0.1]]); bell(2637, 0.34, 0.75, [[1, 1], [2, 0.3]], t0 + 0.05); break;
+      case "ding_tech": bell(1319, 0.44, 1, [[1, 1], [2, 0.4], [3, 0.18], [5.4, 0.1]]); bell(1976, 0.34, 0.75, [[1, 1], [2, 0.3]], t0 + 0.05); break;
+      // Gentleman: three quick rising notes, one per hit of the jab string
+      case "ding_gent": bell(1047, 0.2, 0.85, [[1, 1], [2, 0.35]]); bell(1319, 0.2, 0.85, [[1, 1], [2, 0.35]], t0 + 0.065); bell(1568, 0.45, 1, [[1, 1], [2, 0.4], [3, 0.15]], t0 + 0.13); break;
+      case "gent_miss": square([[392, 0.06], [0, 0.02], [262, 0.06], [0, 0.02], [196, 0.12]]); break;
       case "cue_lc": bell(2349, 0.07, 0.55, [[1, 1], [2, 0.2]]); break;   // short soft tick: "press now"
       case "cue_tech": bell(1568, 0.08, 0.55, [[1, 1], [2, 0.2]]); break;
       case "lcancel_miss": square([[170, 0.09]]); break;

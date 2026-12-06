@@ -40,6 +40,7 @@ const GETUP = { 186: "stand up", 194: "stand up", 187: "getup attack", 195: "get
                 188: "roll", 196: "roll", 189: "roll", 197: "roll" };
 const TECH = { 199: "tech in place", 200: "tech roll", 201: "tech roll" };
 const LC_MASK = 0x10 | 0x20 | 0x40 | 0x80000000; // Z, R, L, analog L/R past threshold
+const A_MASK = 0x100;
 const LC_WINDOW = 7;      // frames an L/R/Z press stays "live" before landing
 const CONV_GAP = 45;      // frames out of stun before an opening is considered over
 
@@ -67,7 +68,7 @@ class GameCoach {
     this.startStocks = null;
     this.conv = { mine: null, theirs: null };
     this.conversions = [];        // all openings, both sides
-    this.jab = { inJab3: false };
+    this.jab = { inJab3: false, aEdges: [], start: null };
     this.getupHist = []; this.ledgeHist = []; this.pendingDrop = null;
     this.lastHitMove = null;
     console.log(`\n=== Game start: you (${this.meta.myChar}, port ${me.playerIndex + 1}) vs ${this.meta.oppChar} on ${this.meta.stage} ===`);
@@ -100,6 +101,9 @@ class GameCoach {
     const lc = (pre.buttons >>> 0) & LC_MASK;
     const lcPrev = this.my.prevPre ? (this.my.prevPre.buttons >>> 0) & LC_MASK : 0;
     if (lc && !lcPrev) { this.lcPresses.push(f); if (this.lcPresses.length > 20) this.lcPresses.shift(); }
+    // A presses, for the Gentleman aid (how many times A was pressed through the jab string)
+    const aNow = (pre.buttons >>> 0) & A_MASK, aPrev = this.my.prevPre ? (this.my.prevPre.buttons >>> 0) & A_MASK : 0;
+    if (aNow && !aPrev) { this.jab.aEdges.push(f); if (this.jab.aEdges.length > 12) this.jab.aEdges.shift(); }
 
     // late presses for pending missed L-cancels
     this.pendingLate = this.pendingLate.filter((pl) => {
@@ -144,10 +148,18 @@ class GameCoach {
       }
 
       // --- 4) jab string: gentleman vs rapid jab (Falcon) ---
+      if (s === 44 && p !== 44) this.jab.start = f;
       if (s === 46) { st.jab3++; this.jab.inJab3 = true; }
       if (p === 46 && this.jab.inJab3) {
         if (s === 47) st.rapid++; else st.gentlemen++;
         this.jab.inJab3 = false;
+        // Gentleman aid (Falcon): a ding when the knee ends clean, a low sound when it turned into rapid jab
+        if (this.meta.myChar === "Falcon" && this.aid("gentDing")) {
+          const presses = this.jab.start == null ? null : this.jab.aEdges.filter((x) => x >= this.jab.start - 2 && x <= f).length;
+          if (s !== 47) this.audio.play("ding_gent");
+          else if (this.cfg.callouts?.gentMiss !== false) this.audio.play("gent_miss");
+          this.audio.event?.({ type: "gentleman", ok: s !== 47, presses });
+        }
       }
     }
     if (this.pendingDrop) {

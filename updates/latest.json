@@ -1,9 +1,11 @@
 {
-  "version": "0.25.2",
+  "version": "0.26.0",
   "notes": [
-    "Removed the Replay intro button from Settings → Updates (Run setup guide again is still there)",
-    "Includes 0.25.1: full-match and clip recordings no longer fail at the very end when Slippi Dolphin is slow to release its audio file"
+    "Louder aid sounds: brighter dings that cut through Melee's music and hit sounds, a volume slider up to 200% (dragging it plays a ding), and a limiter so loud never crackles",
+    "New Gentleman aid for Falcon: three rising notes when your jab ends on the knee, a low sound when it turns into rapid jab. The compact view shows how it went and how many A presses Melee counted",
+    "Fix: the costume arrows on your Home portrait didn't change the skin until you switched pages",
+    "Fix: the taskbar and shortcuts now show the new logo (Windows kept showing its cached copy of the old one)"
   ],
-  "file": "updates/app-0.25.2.mcupd",
+  "file": "updates/app-0.26.0.mcupd",
   "installer": false
 }

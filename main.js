@@ -24,8 +24,8 @@ process.on("uncaughtException", (e) => console.error("[uncaught]", e));
 process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
 const DEFAULTS = {
   connectCode: "", myPort: null, host: "127.0.0.1", port: 51441,
-  callouts: { lcancel: true, missedTech: true }, lcancelSuccessTick: false, voice: true, cueVolume: 0.6,
-  aids: { lcDing: "always", techDing: "always", lcTiming: "training", techTiming: "training", leadMs: 50 },
+  callouts: { lcancel: true, missedTech: true, gentMiss: true }, lcancelSuccessTick: false, voice: true, cueVolume: 0.6,
+  aids: { lcDing: "always", techDing: "always", lcTiming: "training", techTiming: "training", gentDing: "training", leadMs: 50 },
   uiScale: 1, closeToTray: true, startWithWindows: false,
   importFolders: [path.join(os.homedir(), "Downloads", "MeleeUnlocked-0.9.201-win64", "MeleeUnlocked-0.9.201", "Replays"),
                   path.join(os.homedir(), "Documents", "Slippi")],
@@ -136,18 +136,20 @@ ipcMain.on("miniReady", () => { if (mini && !mini.isDestroyed()) mini.webContent
 ipcMain.on("showMain", () => { if (win) { win.show(); win.focus(); } });
 
 // Audio cues are played by the window (Web Audio), so they keep working while it's hidden in the tray.
-const audio = { play: (name) => send("cue", name), say: (text) => send("say", text) };
+const audio = { play: (name) => send("cue", name), say: (text) => send("say", text), event: (e) => { send("aidEvent", e); try { if (mini && !mini.isDestroyed()) mini.webContents.send("aidEvent", e); } catch {} } };
 
 function createWindow(show = true) {
   win = new BrowserWindow({
     width: +(process.env.MC_W || 1440), height: +(process.env.MC_H || 920), minWidth: 720, minHeight: 560, show: false, backgroundColor: "#141518",
-    title: "Melee Coach", icon: path.join(__dirname, "build", process.platform === "win32" && fs.existsSync(path.join(__dirname, "build", "icon.ico")) ? "icon.ico" : "icon.png"),
+    title: "Melee Coach", icon: (process.platform === "win32" && appIconFile()) || path.join(__dirname, "build", "icon.png"),
     titleBarStyle: "hidden", titleBarOverlay: { color: "#101113", symbolColor: "#a3a5ad", height: 40 },
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false,
       backgroundThrottling: false },
   });
   win.loadFile(path.join(__dirname, "ui", "index.html"));
   win.webContents.on("did-finish-load", () => win.webContents.setZoomFactor(cfg.uiScale || 1));
+  // taskbar button: tell Windows exactly which icon to use (otherwise it falls back to the icon baked into the .exe at install)
+  if (process.platform === "win32") { const ico = appIconFile(); if (ico) try { win.setAppDetails({ appId: "com.maxchacon.meleecoach", appIconPath: ico, appIconIndex: 0, relaunchDisplayName: "Melee Coach" }); } catch (e) { console.log("[icon]", e.message); } }
   win.once("ready-to-show", () => { if (show) win.show(); });
   win.on("close", (e) => { if (!quitting && cfg.closeToTray) { e.preventDefault(); win.hide(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
@@ -369,10 +371,19 @@ async function upgradeOldGames() {
 // Shortcuts show the icon built into Melee Coach.exe, which only changes with a reinstall. Point the
 // Desktop, Start menu and pinned taskbar shortcuts at the app's own icon file so a new logo shows up
 // after a normal update, and tell Windows to refresh its icon cache.
+// Windows caches icons by file path, so a new logo at the same path keeps showing the old one. We keep a copy of the
+// icon whose name changes with its content; shortcuts, the taskbar button and the Apps list point at that copy.
+function appIconFile() {
+  const src = path.join(__dirname, "build", "icon.ico"); if (!fs.existsSync(src)) return null;
+  try { const buf = fs.readFileSync(src); const h = require("crypto").createHash("md5").update(buf).digest("hex").slice(0, 10);
+    const dir = path.join(USER, "icons"), dst = path.join(dir, `melee-coach-${h}.ico`);
+    if (!fs.existsSync(dst)) { fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) if (f.endsWith(".ico")) try { fs.unlinkSync(path.join(dir, f)); } catch {} fs.writeFileSync(dst, buf); }
+    return dst; } catch { return src; }
+}
 function refreshShortcutIcons() {
   if (process.platform !== "win32") return;
-  const ico = path.join(__dirname, "build", "icon.ico"); if (!fs.existsSync(ico)) return;
-  const stamp = String(fs.statSync(ico).size) + ":" + readVersion(); if (cfg.shortcutIconStamp === stamp) return;
+  const ico = appIconFile(); if (!ico) return;
+  const stamp = ico + ":" + readVersion(); if (cfg.shortcutIconStamp === stamp) return;
   const roam = app.getPath("appData");
   const links = [path.join(app.getPath("desktop"), "Melee Coach.lnk"), path.join(roam, "Microsoft", "Windows", "Start Menu", "Programs", "Melee Coach.lnk"),
     path.join(roam, "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar", "Melee Coach.lnk")];
