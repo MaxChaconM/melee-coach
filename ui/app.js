@@ -1463,7 +1463,23 @@ function applySettingsView(el) {
   const none = $(".setnone", el); if (none) none.hidden = !q || any;
   $$("[data-settab]", el).forEach((b) => b.classList.toggle("dim", !!q));
 }
-function renderSettings() { return settingsShell(renderSettingsInner()); }
+function renderSettings() { return infoize(settingsShell(renderSettingsInner())); }
+// Settings explanations live behind a small ⓘ next to each setting's name (hover, focus or click to read), so the page
+// shows just the controls. Status lines (anything with an id, like "Checking…") stay visible.
+function infoize(html) {
+  const t = document.createElement("template"); t.innerHTML = html;
+  for (const set of t.content.querySelectorAll(".set")) {
+    for (const cell of [...set.children]) {
+      const k = cell.previousElementSibling; if (cell.classList.contains("k") || !k || !k.classList.contains("k")) continue;
+      let text = [];
+      if (k.classList.contains("aid-group") && cell.matches(".sub, .h") && !cell.id) { text.push(cell.innerHTML); cell.innerHTML = ""; cell.className = ""; }
+      else for (const h of cell.querySelectorAll(":scope > .h:not([id]), :scope > div > .h:not([id])")) { if (h.dataset.keep) continue; text.push(h.innerHTML); h.remove(); }
+      if (!text.length) continue;
+      k.insertAdjacentHTML("beforeend", ` <button type="button" class="info" aria-label="More about this"><span aria-hidden="true">i</span><span class="infotext" role="tooltip">${text.join("<br><br>")}</span></button>`);
+    }
+  }
+  return t.innerHTML;
+}
 function renderSettingsInner() {
   const sw = (key, label, val) => `<label class="switch"><input type="checkbox" data-set="${key}" ${val ? "checked" : ""}> ${label}</label>`;
   return `<div class="page"><h1 style="margin:0;font-size:22px">Settings</h1>
@@ -1541,11 +1557,10 @@ function renderSettingsInner() {
     <section class="card"><h2>Updates</h2><div class="set" style="margin-top:14px">
       <label class="k" for="urepo">GitHub repository</label><div><input id="urepo" type="text" data-set="updateRepo" value="${esc(cfg.updateRepo || "")}" placeholder="owner/melee-coach" style="width:260px">
         <div class="h">Melee Coach checks this repository's releases every few hours and installs app updates by itself (you'll still see the restart pop-up). Leave empty to turn it off.</div></div>
-      <span class="k">Status</span><div id="updStatus" class="sub">${cfg.updateRepo ? "–" : "Off"}</div></div>
+      <span class="k">Status</span><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="updStatus" class="sub">${cfg.updateRepo ? "–" : "Off"}</span><button class="btn" data-act="checkUpdate" ${cfg.updateRepo ? "" : "disabled"}>Check now</button></div>
       <label class="k" for="updLaunch">When the app starts</label><div><label class="switch"><input id="updLaunch" type="checkbox" data-set="updateOnLaunch" ${cfg.updateOnLaunch !== false ? "checked" : ""}> Install updates and restart into them</label>
         <div class="h">Checked while the intro plays. If the check takes longer, you'll get the restart pop-up instead.</div></div>
-      <span class="k">Setup</span><div><button class="btn" data-act="replayGuide">Run setup guide again</button></div>
-      <div style="margin-top:12px"><button class="btn" data-act="checkUpdate" ${cfg.updateRepo ? "" : "disabled"}>Check now</button></div></section>
+      <span class="k">Setup</span><div><button class="btn" data-act="replayGuide">Run setup guide again</button></div></div></section>
     <section class="card"><h2>OBS (Rivals 2 clips)</h2><div class="sub" style="margin:4px 0 12px">After each Rivals 2 game, Melee Coach asks OBS to save its replay buffer and attaches the video to that game. In OBS: turn on Tools → WebSocket Server Settings → Enable WebSocket server, and set Settings → Output → Replay Buffer to the length you want (e.g. 300 s for whole games).</div>
       <div class="set">
         <span class="k">Use OBS</span><div><label class="switch"><input type="checkbox" data-obs="enabled" ${cfg.obs?.enabled ? "checked" : ""}> Save a clip after every Rivals 2 game</label></div>
@@ -1557,9 +1572,9 @@ function renderSettingsInner() {
     <section class="card"><h2>Clips</h2><div class="sub" style="margin:4px 0 12px">Clips and match videos are made with Slippi's playback Dolphin and your own Melee ISO. Click any event in Review to make its clip on the spot (about 10 seconds, ~3 MB), or record a whole match (30–60 MB). Everything stays on this PC.</div>
       <div class="set">
         <span class="k">Status</span><div id="clipCheck" class="sub">Checking…</div>
-        <span class="k">Fast recording</span><div>${sw("clipsFast", "Record faster than real time when your PC can (each recording is checked, and redone at normal speed if it doesn't come out right)", cfg.clipsFast !== false)}</div>
-        <span class="k">Prepare clips</span><div>${sw("clipsPrep", "Clips of highlights and costly mistakes from your last 10 games, made while you take a break", cfg.clipsPrep !== false)}</div>
-        <span class="k">Record full matches</span><div>${sw("clipsAuto", "Also record your last 5 games in full while you take a break (about as long as each match)", cfg.clipsAuto)}</div>
+        <span class="k">Fast recording</span><div>${sw("clipsFast", "Record faster than real time", cfg.clipsFast !== false)}<div class="h">Only when your PC can keep up. Each recording is checked, and redone at normal speed if it doesn't come out right.</div></div>
+        <span class="k">Prepare clips</span><div>${sw("clipsPrep", "Highlights and costly mistakes, last 10 games", cfg.clipsPrep !== false)}<div class="h">Made while you take a break, so they're ready in Review and Highlights.</div></div>
+        <span class="k">Record full matches</span><div>${sw("clipsAuto", "Your last 5 games, in full", cfg.clipsAuto)}<div class="h">Recorded while you take a break. Each one takes about as long as the match.</div></div>
         <label class="k" for="cim">Break length</label><div><input id="cim" type="number" min="1" max="60" data-set="clipsIdleMin" value="${cfg.clipsIdleMin ?? 5}"> <span class="sub">minutes with no new game (recording stops the moment a game starts)</span></div>
         <label class="k" for="ckd">Delete clips older than</label><div><input id="ckd" type="number" min="0" data-set="clipsKeepDays" value="${cfg.clipsKeepDays}"> <span class="sub">days (0 = keep forever)</span></div>
         <label class="k" for="iso">Melee ISO</label><div><input id="iso" type="text" data-set="isoPath" value="${esc(cfg.isoPath)}" placeholder="Using Slippi Launcher's ISO setting" style="width:min(100%,460px)"></div>
@@ -1664,6 +1679,7 @@ function bind(el) {
   if ($("#artStatus", el)) artLine(false);
   $$("[data-act=artRescan]", el).forEach((b) => b.onclick = () => artLine(true));
   $$("[data-act=report]", el).forEach((b) => b.onclick = () => showReport());
+  $$(".info", el).forEach((b) => b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const was = b.classList.contains("open"); $$(".info.open").forEach((x) => x.classList.remove("open")); if (!was) b.classList.add("open"); });
   $$("[data-act=replayGuide]", el).forEach((b) => b.onclick = () => Intro.replay(true));
   $$("[data-gotab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.gotab; ui.setQ = ""; go("settings"); });
   $$("[data-setuphide]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ setupHidden: { ...(cfg.setupHidden || {}), [b.dataset.setuphide]: true } }); render(); });
@@ -1743,7 +1759,9 @@ function bind(el) {
 }
 
 // ------------------------------------------------------------------ audio (Web Audio, low latency)
-let volTest = null; // dragging the aid volume plays a ding so you can hear the level
+let volTest = null;
+document.addEventListener("click", (e) => { if (!e.target.closest?.(".info")) $$(".info.open").forEach((x) => x.classList.remove("open")); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $$(".info.open").forEach((x) => x.classList.remove("open")); }); // dragging the aid volume plays a ding so you can hear the level
 let actx = null;
 // your own sound files (Settings → Aids), decoded once and cached; the built-in tones are the fallback
 const SOUND_KEY = { ding: "ding", lcancel_hit: "ding", ding_tech: "ding_tech", cue_lc: "cue_lc", cue_tech: "cue_tech", lcancel_miss: "lcancel_miss", tech_miss: "tech_miss", ding_gent: "ding_gent", gent_miss: "gent_miss" };

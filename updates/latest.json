@@ -1,11 +1,11 @@
 {
-  "version": "0.26.0",
+  "version": "0.26.1",
   "notes": [
-    "Louder aid sounds: brighter dings that cut through Melee's music and hit sounds, a volume slider up to 200% (dragging it plays a ding), and a limiter so loud never crackles",
-    "New Gentleman aid for Falcon: three rising notes when your jab ends on the knee, a low sound when it turns into rapid jab. The compact view shows how it went and how many A presses Melee counted",
-    "Fix: the costume arrows on your Home portrait didn't change the skin until you switched pages",
-    "Fix: the taskbar and shortcuts now show the new logo (Windows kept showing its cached copy of the old one)"
+    "Cleaner Settings: explanations now sit behind a small ⓘ next to each setting (hover or click to read)",
+    "Aids: the play and custom-sound buttons line up in one column, for dropdowns and switches alike",
+    "Updates: Check now sits next to the status, and the launch-update and setup-guide rows line up with the rest",
+    "Replays & clips: shorter switch labels, details in the ⓘ"
   ],
-  "file": "updates/app-0.26.0.mcupd",
+  "file": "updates/app-0.26.1.mcupd",
   "installer": false
 }

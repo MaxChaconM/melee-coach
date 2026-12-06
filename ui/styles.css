@@ -1127,3 +1127,19 @@ li.ok .iwic { animation: iwPop .35s cubic-bezier(.3,1.5,.5,1) both; } @keyframes
   background: var(--ia); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ia) 20%, transparent); animation: iwPop .5s cubic-bezier(.3,1.6,.5,1) .1s both; }
 @media (prefers-reduced-motion: reduce) { .intro *, .intro::before, .iwiz, .iwbody > * { animation-duration: .01s !important; animation-delay: 0s !important; } body.intro-done .rail { animation: none; } }
 .iwcode { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); color: #fff; border-radius: 8px; padding: 6px 9px; font: inherit; font-size: 13px; } .iwcode:focus { outline: none; border-color: var(--ia); }
+/* ---------- settings: aligned aid rows + ⓘ explanations ---------- */
+.set > div:has(> .aidbtn) { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.set > div:has(> .aidbtn) > select, .set > div:has(> .aidbtn) > .switch { flex: 0 0 250px; width: 250px; min-width: 0; }
+.set > div:has(> .aidbtn) .btn.aidbtn { margin-left: 0; }
+.set > div:has(> .aidbtn) > .sndpick { margin-left: 0; align-items: center; }
+.set .k { position: relative; }
+.info { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 6px; padding: 0; border-radius: 50%; vertical-align: 1px; cursor: help; position: relative;
+  border: 1px solid color-mix(in srgb, var(--muted) 70%, transparent); background: transparent; color: var(--muted); font: italic 700 10.5px Georgia, serif; line-height: 1; transition: color .15s, border-color .15s, background .15s; }
+.info:hover, .info:focus-visible, .info.open { color: var(--acc, var(--teal)); border-color: var(--acc, var(--teal)); background: color-mix(in srgb, var(--acc, var(--teal)) 12%, transparent); outline: none; }
+.infotext { position: absolute; z-index: 40; left: -12px; top: calc(100% + 9px); width: max-content; max-width: 320px; padding: 10px 12px; border-radius: 10px;
+  background: #05071a; border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.45); color: var(--soft, #dfe2ee); text-align: left;
+  font: 400 12.5px/1.45 system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal;
+  opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .14s, transform .14s, visibility 0s .14s; pointer-events: none; }
+.infotext::before { content: ""; position: absolute; left: 16px; top: -6px; width: 10px; height: 10px; background: #05071a; border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
+.info:hover .infotext, .info:focus-visible .infotext, .info.open .infotext { opacity: 1; visibility: visible; transform: none; transition: opacity .14s, transform .14s; }
+.aid-group .infotext { font-weight: 400; }
