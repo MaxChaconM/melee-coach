@@ -113,14 +113,23 @@ function bars(obj) {
 }
 
 // ------------------------------------------------------------------ state
+// games = what the current page counts. Every tracker (records, matchups, progress, highlights, focus, scouting)
+// sees matches only; games vs a CPU are training and live in their own view on the Games and Review pages.
+let allGames = [], matchGames = [], trainGames = [];
 let cfg = {}, games = [], status = { connected: false, inGame: false }, liveSnap = null;
 let view = "home";
 const ui = { gameId: null, stock: "all", tab: "improve", metric: null, open: {}, momentKey: null, filter: "all", progMetric: "lc" };
 const cache = new Map();
 async function loadGame(id) { if (!cache.has(id)) cache.set(id, await api.game(id)); return cache.get(id); }
 
-async function refresh() { games = await api.games(); render(); updateStatusBar();
+async function refresh() { allGames = await api.games(); matchGames = allGames.filter((g) => !g.vsCpu); trainGames = allGames.filter((g) => g.vsCpu); applyScope(); render(); updateStatusBar();
   if (games[0] && !cache.has(games[0].id)) setTimeout(() => loadGame(games[0].id).catch(() => {}), 400); } // so the Games tab opens instantly
+// Matches / Training switch on the Games and Review pages
+const scopeSeg = () => `<div class="seg scopeseg" role="tablist" aria-label="Which games">
+  <button role="tab" class="${ui.scope !== "training" ? "on" : ""}" aria-selected="${ui.scope !== "training"}" data-scope="matches">Matches <small>${matchGames.length}</small></button>
+  <button role="tab" class="${ui.scope === "training" ? "on" : ""}" aria-selected="${ui.scope === "training"}" data-scope="training">Training · vs CPU <small>${trainGames.length}</small></button></div>`;
+const trainingScope = () => ui.scope === "training" && (view === "games" || view === "review");
+function applyScope() { games = trainingScope() ? trainGames : matchGames; }
 function go(v, opts = {}) { const same = v === view; view = v; Object.assign(ui, opts); $$(".rail button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); render(); if (!same) $("#content").scrollTop = 0; }
 // side menu: the current page fades out while the next one's data loads, then the new page rises in
 let navTimer = null;
@@ -206,6 +215,7 @@ const paint = (el, html) => { if (softPaint) morph(el, html); else el.innerHTML 
 let animClear = null;
 
 function render() {
+  applyScope();
   const el = $("#content");
   if ((view !== "games" || ui._drawerGame !== (cfg.game || "melee")) && $("#gdrawer") && !$("#gdrawer").hidden) closeDrawer();
   const entering = ui._lastView !== view + (cfg.game || "");
@@ -378,6 +388,7 @@ function renderHome() {
       </section>
 
       ${cfg.focus ? focusCard(true) : ""}
+      ${trainingCard()}
     </div>
 
     <section class="card"><div class="card-head"><h2>Moments to review</h2><span class="sub">mistakes from last session that got punished</span>
@@ -490,7 +501,8 @@ function sessHead(s, open, attr, extra) {
     <span class="gstrend">${extra.trend}</span></button>`;
 }
 function renderGames(el) {
-  if (!games.length) { el.innerHTML = `<div class="page"><div class="card empty">No games yet.</div></div>`; return; }
+  if (!games.length) { paint(el, `<div class="page gpage"><div class="pagehead"><div><h1>Games</h1></div><span class="end">${scopeSeg()}</span></div>
+    <div class="card empty">${ui.scope === "training" ? "No games against a CPU yet. Training games show up here, separate from your records." : "No games yet."}</div></div>`); bind(el); return; }
   const pool = byOpp(games);
   if (!pool.length) { ui.opp = null; return renderGames(el); }
   const r = record(pool.filter((x) => x.complete !== false));
@@ -507,7 +519,7 @@ function renderGames(el) {
       + (open ? `<div class="gsbody">${desc.map((g) => meleeRow(g)).join("")}</div>` : ""); }).join("")
     + (ss.length > ui.gsShow ? `<button class="gmore" data-gsmore>Show older sessions (${ss.length - ui.gsShow} more)</button>` : "");
   paint(el, `<div class="page gpage">${liveStrip()}
-    <div class="pagehead"><div><h1>Games</h1><div class="sub">${pool.length} games · ${r.w}W – ${r.l}L · grouped by session</div></div><span class="end">${oppSelect()}</span></div>
+    <div class="pagehead"><div><h1>${ui.scope === "training" ? "Training" : "Games"}</h1><div class="sub">${pool.length} games${ui.scope === "training" ? " vs a CPU · not counted in your records" : ` · ${r.w}W – ${r.l}L`} · grouped by session</div></div><span class="end">${scopeSeg()}${oppSelect()}</span></div>
     ${gamesTable({ cols: MELEE_COLS(), sess, flat, sortKey: ui.gsort?.k, sortDir: ui.gsort?.d, onSortAttr: "data-gsort" })}</div>`);
   bind(el); bindGamesTable(el, { open: (id) => openGame(id), prefetch: (id) => { if (!cache.has(id)) loadGame(id).catch(() => {}); } });
   if (ui.gameOpen && ui.gameId) openGame(ui.gameId, { keepIfOpen: true });
@@ -792,8 +804,8 @@ function renderReview() {
   const idx = gs.indexOf(sum);
   const total = sessList.reduce((n, x) => n + x.games.length, 0);
   return `<div class="games-layout rv-layout">
-    <aside class="glist"><div class="head"><b>Review</b><span class="sub" style="margin-left:auto">${total} match${total === 1 ? "" : "es"}</span></div>
-      <div style="padding:0 10px 8px">${oppSelect()}</div>
+    <aside class="glist"><div class="head"><b>Review</b><span class="sub" style="margin-left:auto">${total} ${ui.scope === "training" ? "training game" : "match"}${total === 1 ? "" : ui.scope === "training" ? "s" : "es"}</span></div>
+      <div style="padding:0 10px 8px">${scopeSeg()}</div><div style="padding:0 10px 8px">${oppSelect()}</div>
       <div class="rows">${reviewNav(sessList, sum)}</div></aside>
     <div class="gdetail"><div class="page rvpage">${liveStrip()}
     ${!sum ? `<div class="card empty">No matches yet.</div>` : `
@@ -1372,9 +1384,19 @@ async function ensureFocus() {
   cfg = await api.setConfig({ focus: nf, focusHistory: hist });
   return nf;
 }
+// Home: your games vs a CPU in the last 2 weeks, next to the same numbers in your matches (does practice carry over?)
+function trainingCard() {
+  const since = Date.now() - 14 * 864e5, tr = trainGames.filter((g) => Date.parse(g.startedAt) >= since && g.complete !== false); if (!tr.length) return "";
+  const mt = matchGames.filter((g) => Date.parse(g.startedAt) >= since && g.complete !== false);
+  const tt = aggSummaries(tr), tm = aggSummaries(mt), vt = metricVals(tt), vm = metricVals(tm);
+  const rows = ["lc", "tech", "gent"].map((k) => { const m = metric(k); if (!m || !m.min(tt)) return "";
+    return `<div class="trrow"><span>${m.name}</span><b class="${tone(m, vt[k])}">${fmt(vt[k], m.unit)}</b><span class="sub">${m.min(tm) ? `matches ${fmt(vm[k], m.unit)}` : "no matches yet"}</span></div>`; }).join("");
+  return `<section class="card trcard"><div class="card-head"><h2>Training</h2><span class="sub">${tr.length} game${tr.length === 1 ? "" : "s"} vs a CPU · last 2 weeks · not in your records</span>
+    <button class="linkbtn end" data-scopego="training">Open →</button></div>${rows ? `<div class="trrows">${rows}</div>` : `<div class="sub" style="margin-top:8px">Not enough landings or techs yet to compare.</div>`}</section>`;
+}
 function focusValue(f) {
   const since = Date.parse(f.since), m = metric(f.key);
-  const after = realGames().filter((g) => Date.parse(g.startedAt) >= since), prac = games.filter((g) => g.vsCpu && Date.parse(g.startedAt) >= since);
+  const after = realGames().filter((g) => Date.parse(g.startedAt) >= since), prac = trainGames.filter((g) => Date.parse(g.startedAt) >= since);
   const t = aggSummaries(after);
   return { m, v: m.min(t) ? metricVals(t)[f.key] : null, n: after.length, prac: prac.length, pracV: prac.length ? metricVals(aggSummaries(prac))[f.key] : null, after };
 }
@@ -1643,8 +1665,9 @@ function bind(el) {
   requestAnimationFrame(() => { slideSegs(el); if (ui._countUp) { ui._countUp = false; countUp(el); } });
   addSplitters(el);
   $$("[data-go]", el).forEach((b) => b.onclick = () => go(b.dataset.go));
-  $$("[data-game]", el).forEach((b) => b.onclick = () => { if (view === "games" && cfg.game !== "rivals") return openGame(b.dataset.game); go("games", { gameId: b.dataset.game, stock: "all", metric: null, gameOpen: true }); });
-  $$("[data-moment]", el).forEach((b) => b.onclick = () => { const [gid] = b.dataset.moment.split("|"); const g = games.find((x) => x.id === gid);
+  $$("[data-game]", el).forEach((b) => b.onclick = () => { if (view === "games" && cfg.game !== "rivals") return openGame(b.dataset.game); go("games", { gameId: b.dataset.game, stock: "all", metric: null, gameOpen: true, scope: allGames.find((x) => x.id === b.dataset.game)?.vsCpu ? "training" : "matches", opp: null }); });
+  $$("[data-moment]", el).forEach((b) => b.onclick = () => { const [gid] = b.dataset.moment.split("|");
+    const cpu = !!allGames.find((x) => x.id === gid)?.vsCpu; if (cpu !== (ui.scope === "training")) { ui.scope = cpu ? "training" : "matches"; ui.opp = null; } applyScope();
     const s = sessions(games).find((s) => s.games.some((x) => x.id === gid)); const [, f, type] = b.dataset.moment.split("|");
     go("review", { session: s?.start, rGame: gid, rEvent: `${type}|${f}` }); });
   $$("[data-rgame]", el).forEach((b) => b.onclick = () => { ui.rGame = b.dataset.rgame; if (b.dataset.rsess) ui.session = b.dataset.rsess; ui.rEvent = null;
@@ -1686,6 +1709,9 @@ function bind(el) {
   $$("[data-act=artRescan]", el).forEach((b) => b.onclick = () => artLine(true));
   $$("[data-act=report]", el).forEach((b) => b.onclick = () => showReport());
   $$(".info", el).forEach((b) => b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const was = b.classList.contains("open"); $$(".info.open").forEach((x) => x.classList.remove("open")); if (!was) b.classList.add("open"); });
+  $$("[data-scopego]", el).forEach((b) => b.onclick = () => go("games", { scope: b.dataset.scopego, opp: null, gsOpen: null, gsort: null, gameOpen: false }));
+  $$("[data-scope]", el).forEach((b) => b.onclick = () => { if ((ui.scope || "matches") === b.dataset.scope) return;
+    ui.scope = b.dataset.scope; ui.opp = null; ui.session = null; ui.rGame = null; ui.rEvent = null; ui.gsOpen = null; ui.gsort = null; ui.gameOpen = false; closeDrawer(); ui._swap = true; render(); });
   $$("[data-act=replayGuide]", el).forEach((b) => b.onclick = () => Intro.replay(true));
   $$("[data-gotab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.gotab; ui.setQ = ""; go("settings"); });
   $$("[data-setuphide]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ setupHidden: { ...(cfg.setupHidden || {}), [b.dataset.setuphide]: true } }); render(); });

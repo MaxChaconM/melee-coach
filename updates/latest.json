@@ -1,9 +1,10 @@
 {
-  "version": "0.27.1",
+  "version": "0.28.0",
   "notes": [
-    "Practice mode (Settings → Aids): training-only aids play in every offline match, for drilling with a friend or a CPU set up any way you like. Online games are never affected",
-    "Note in Settings: Melee's Training mode and UnclePunch's don't send live game data, so aids can't play there. Use a VS match against a CPU instead"
+    "Games vs a CPU are now training: they no longer count in your record, matchups, progress, highlights, weekly focus, scouting or session recaps",
+    "Games and Review have a Matches / Training switch, so your CPU games are still there to look through and review",
+    "Home has a Training card: your L-cancels, techs and Gentleman rate vs a CPU over the last 2 weeks, next to the same numbers in your matches"
   ],
-  "file": "updates/app-0.27.1.mcupd",
+  "file": "updates/app-0.28.0.mcupd",
   "installer": false
 }
