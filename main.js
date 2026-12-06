@@ -267,6 +267,29 @@ ipcMain.handle("setConfig", (_e, patch) => {
   if ("startWithWindows" in patch) app.setLoginItemSettings({ openAtLogin: !!cfg.startWithWindows, args: ["--hidden"] });
   return cfg;
 });
+// ---------------------------------------------------------------- move games between PCs (.mcgames file)
+const { exportGames, importGames } = require("./engine/transfer");
+const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+ipcMain.handle("exportGames", async (_e, { withReplays } = {}) => {
+  const r = await dialog.showSaveDialog(win, { title: "Export games", defaultPath: path.join(app.getPath("desktop"), `Melee Coach games ${ymd()}.mcgames`), filters: [{ name: "Melee Coach games", extensions: ["mcgames"] }] });
+  if (r.canceled || !r.filePath) return null;
+  try { const res = await exportGames({ store, out: r.filePath, withReplays: !!withReplays, extra: { controllers: cfg.controllers || [] }, onProgress: (p) => send("transfer", { ...p, kind: "export" }) });
+    console.log(`[transfer] exported ${res.games} games, ${res.replays} replays to ${r.filePath}`); return { ...res, file: r.filePath };
+  } catch (e) { console.error("[transfer] export failed", e); return { error: e.message }; }
+});
+ipcMain.handle("importGames", async () => {
+  const r = await dialog.showOpenDialog(win, { title: "Import games", properties: ["openFile"], filters: [{ name: "Melee Coach games", extensions: ["mcgames"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  try {
+    const res = await importGames({ store, file: r.filePaths[0], replayDir: path.join(USER, "imported replays"), onProgress: (p) => send("transfer", { ...p, kind: "import" }) });
+    // controller history comes along, merged with this PC's
+    const have = new Set((cfg.controllers || []).map((c) => c.from + "|" + c.name)), add = (res.extra.controllers || []).filter((c) => c?.from && c?.name && !have.has(c.from + "|" + c.name));
+    if (add.length) { cfg.controllers = [...(cfg.controllers || []), ...add]; saveConfig(); }
+    console.log(`[transfer] imported ${res.added} games (${res.skipped} already here), ${res.replays} replays`);
+    if (res.added) { send("games", {}); learnMain(); }
+    return { ...res, controllersAdded: add.length, cfg };
+  } catch (e) { console.error("[transfer] import failed", e); return { error: e.message }; }
+});
 ipcMain.handle("pickFolder", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
   return r.canceled ? null : r.filePaths[0];

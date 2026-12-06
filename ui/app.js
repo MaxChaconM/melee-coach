@@ -1484,7 +1484,7 @@ function renderProgress() {
 // ------------------------------------------------------------------ SETTINGS
 // Settings: tabs on the left + search; each card is tagged with the tab it belongs to
 const SET_TABS = [["general", "General"], ["aids", "Aids"], ["replays", "Replays & clips"], ["goals", "Goals"], ["rivals", "Rivals 2"], ["help", "Help"]];
-const SET_OF = { "Help &amp; feedback": "help", You: "general", App: "general", Updates: "general", Aids: "aids", Replays: "replays", Clips: "replays", Targets: "goals",
+const SET_OF = { "Help &amp; feedback": "help", You: "general", App: "general", Updates: "general", Aids: "aids", Replays: "replays", "Move games to another PC": "replays", Clips: "replays", Targets: "goals",
   "Rivals of Aether II": "rivals", "OBS (Rivals 2 clips)": "rivals" };
 function settingsShell(html) {
   const body = html.replace(/^<div class="page"><h1[^>]*>Settings<\/h1>/, "").replace(/<\/div>$/, "");
@@ -1626,6 +1626,14 @@ function renderSettingsInner() {
         <span class="k">Status</span><div id="obsStatus" class="sub">–</div>
       </div>
       <div style="display:flex;gap:10px;margin-top:12px"><button class="btn" data-act="obsTest">Test connection</button></div></section>
+    <section class="card"><h2>Move games to another PC</h2><div class="sub" style="margin:4px 0 12px">Export your games to one file, carry it over (USB drive, email, anything), and import it on the other PC. Nothing goes online. Games already there are skipped.</div>
+      <div class="set">
+        <span class="k">Export</span><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn" data-xfer="export">Export ${matchGames.length + trainGames.length} games…</button>
+          <label class="switch"><input type="checkbox" id="xferSlp"> Include replay files</label>
+          <div class="h" style="flex-basis:100%">Without replays the file is small and has all your stats. Include them to watch videos and make clips of these games on the other PC (2–5 MB per game).</div></div>
+        <span class="k">Import</span><div><button class="btn" data-xfer="import">Import games…</button></div>
+        <span class="k">Status</span><div id="xferStatus" class="sub">–</div>
+      </div></section>
     <section class="card"><h2>Clips</h2><div class="sub" style="margin:4px 0 12px">Clips and match videos are made with Slippi's playback Dolphin and your own Melee ISO. Click any event in Review to make its clip on the spot (about 10 seconds, ~3 MB), or record a whole match (30–60 MB). Everything stays on this PC.</div>
       <div class="set">
         <span class="k">Status</span><div id="clipCheck" class="sub">Checking…</div>
@@ -1744,6 +1752,18 @@ function bind(el) {
   $$("[data-ctrladd]", el).forEach((b) => b.onclick = async () => { const n = $("#ctrlName", el).value.trim(), d = $("#ctrlFrom", el).value; if (!n || !d) return $("#ctrlName", el).focus();
     cfg = await api.setConfig({ controllers: [...(cfg.controllers || []).filter((c) => c.from !== d), { name: n, from: d }] }); render(); });
   $$("[data-ctrldel]", el).forEach((b) => b.onclick = async () => { const [d, n] = b.dataset.ctrldel.split("|"); cfg = await api.setConfig({ controllers: (cfg.controllers || []).filter((c) => !(c.from === d && c.name === n)) }); render(); });
+  $$("[data-xfer]", el).forEach((b) => b.onclick = async () => {
+    const st = $("#xferStatus"), kind = b.dataset.xfer; $$("[data-xfer]").forEach((x) => (x.disabled = true));
+    if (st) st.textContent = kind === "export" ? "Exporting…" : "Importing…";
+    try {
+      const r = kind === "export" ? await api.exportGames({ withReplays: $("#xferSlp")?.checked }) : await api.importGames();
+      const out = $("#xferStatus"); if (!out) return;
+      if (!r) out.textContent = "–";
+      else if (r.error) out.innerHTML = `<span class="bad">Didn't work: ${esc(r.error)}</span>`;
+      else if (kind === "export") out.innerHTML = `<span class="good">Exported ${r.games} games${r.replays ? ` with ${r.replays} replays` : ""}</span> · ${(r.bytes / 1048576).toFixed(r.bytes > 10485760 ? 0 : 1)} MB${r.missing ? ` · ${r.missing} replay files weren't found on this PC` : ""}`;
+      else { if (r.cfg) cfg = r.cfg; out.innerHTML = r.added ? `<span class="good">Added ${r.added} games</span>${r.replays ? ` with ${r.replays} replays` : ""}${r.skipped ? ` · ${r.skipped} were already here` : ""}${r.controllersAdded ? ` · controller history added` : ""}` : `Nothing new: all ${r.skipped} games were already here.`; }
+    } finally { $$("[data-xfer]").forEach((x) => (x.disabled = false)); }
+  });
   $$("[data-act=replayGuide]", el).forEach((b) => b.onclick = () => Intro.replay(true));
   $$("[data-gotab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.gotab; ui.setQ = ""; go("settings"); });
   $$("[data-setuphide]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ setupHidden: { ...(cfg.setupHidden || {}), [b.dataset.setuphide]: true } }); render(); });
@@ -1985,6 +2005,7 @@ api.on("config", async (c) => { const was = cfg.game; cfg = c;
 api.on("status", (s) => { setTimeout(updateStatusBar); const changed = s.connected !== status.connected || s.inGame !== status.inGame; status = s; if (!s.inGame) liveSnap = null; if (changed && view !== "games") render(); else if (changed) updateLive(); });
 api.on("live", (snap) => { const first = !liveSnap; liveSnap = snap; if (first && view !== "games") render(); else updateLive(); });
 api.on("gameEnd", async () => { liveSnap = null; cache.clear(); await refresh(); });
+api.on("transfer", (p) => { const st = $("#xferStatus"); if (st && p.total) st.textContent = `${p.kind === "export" ? "Exporting" : "Importing"} replays… ${p.done} of ${p.total}`; });
 api.on("games", async () => { cache.clear(); await refresh(); pushMini(); });
 // Status bar: connection on the left, import progress in the middle, game count on the right.
 // Only text and widths change, so nothing flashes while numbers update.

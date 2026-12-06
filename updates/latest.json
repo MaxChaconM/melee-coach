@@ -1,10 +1,10 @@
 {
-  "version": "0.29.0",
+  "version": "0.30.0",
   "notes": [
-    "Controllers: note the day you switched controllers (Settings → You → Controller), and every game is matched to the controller you were using",
-    "Progress → By controller: L-cancel rate, how your missed L-cancels split (early, late, no press), missed techs, Gentleman rate and neutral, side by side per controller. Misses that lean late can point to input delay",
-    "Fix: the date picker for controllers starts on your local date"
+    "Move games to another PC (Settings → Replays & clips): export all your games to one .mcgames file, carry it over, and import it on the other PC. Nothing goes online",
+    "Optionally include the replay files, so videos and clips of those games work on the other PC too",
+    "Importing skips games that are already there, so you can import the same file twice safely. Your controller history comes along"
   ],
-  "file": "updates/app-0.29.0.mcupd",
+  "file": "updates/app-0.30.0.mcupd",
   "installer": false
 }

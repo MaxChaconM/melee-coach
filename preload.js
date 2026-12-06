@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld("coach", {
   pickArt: (char) => ipcRenderer.invoke("pickArt", char),
   clearArt: (char) => ipcRenderer.invoke("clearArt", char),
   stockIcons: () => ipcRenderer.invoke("stockIcons"),
+  exportGames: (o) => ipcRenderer.invoke("exportGames", o),
+  importGames: () => ipcRenderer.invoke("importGames"),
   launchUpdate: (ms) => ipcRenderer.invoke("launchUpdate", ms),
   introFlags: () => ipcRenderer.invoke("introFlags"),
   detectSlippi: () => ipcRenderer.invoke("detectSlippi"),
@@ -46,7 +48,7 @@ contextBridge.exposeInMainWorld("coach", {
   pendingUpdate: () => ipcRenderer.invoke("pendingUpdate"),
   justUpdated: () => ipcRenderer.invoke("justUpdated"),
   on: (channel, fn) => {
-    const ok = ["status", "live", "gameStart", "gameEnd", "games", "import", "cue", "say", "config", "clip", "update", "r2", "recap", "goto", "obs", "mini", "miniState", "aidEvent"];
+    const ok = ["status", "live", "gameStart", "gameEnd", "games", "import", "cue", "say", "config", "clip", "update", "r2", "recap", "goto", "obs", "mini", "miniState", "aidEvent", "transfer"];
     if (ok.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },
 });
