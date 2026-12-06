@@ -68,7 +68,7 @@ class GameCoach {
     this.startStocks = null;
     this.conv = { mine: null, theirs: null };
     this.conversions = [];        // all openings, both sides
-    this.jab = { inJab3: false, aEdges: [], start: null };
+    this.jab = { inJab3: false, aEdges: [], aUps: [], start: null, start2: null, timers: [] };
     this.getupHist = []; this.ledgeHist = []; this.pendingDrop = null;
     this.lastHitMove = null;
     console.log(`\n=== Game start: you (${this.meta.myChar}, port ${me.playerIndex + 1}) vs ${this.meta.oppChar} on ${this.meta.stage} ===`);
@@ -104,6 +104,7 @@ class GameCoach {
     // A presses, for the Gentleman aid (how many times A was pressed through the jab string)
     const aNow = (pre.buttons >>> 0) & A_MASK, aPrev = this.my.prevPre ? (this.my.prevPre.buttons >>> 0) & A_MASK : 0;
     if (aNow && !aPrev) { this.jab.aEdges.push(f); if (this.jab.aEdges.length > 12) this.jab.aEdges.shift(); }
+    if (!aNow && aPrev) { this.jab.aUps.push(f); if (this.jab.aUps.length > 12) this.jab.aUps.shift(); }
 
     // late presses for pending missed L-cancels
     this.pendingLate = this.pendingLate.filter((pl) => {
@@ -148,17 +149,18 @@ class GameCoach {
       }
 
       // --- 4) jab string: gentleman vs rapid jab (Falcon) ---
-      if (s === 44 && p !== 44) this.jab.start = f;
+      if (s === 44 && p !== 44) { this.jab.start = f; this.jab.start2 = null; this.gentCue(1); }
+      if (s === 45 && p === 44) { this.jab.start2 = f; this.gentCue(2); }
       if (s === 46) { st.jab3++; this.jab.inJab3 = true; }
       if (p === 46 && this.jab.inJab3) {
         if (s === 47) st.rapid++; else st.gentlemen++;
         this.jab.inJab3 = false;
         // Gentleman aid (Falcon): a ding when the knee ends clean, a low sound when it turned into rapid jab
-        if (this.meta.myChar === "Falcon" && this.aid("gentDing")) {
+        const rhythm = this.gentRhythmOn();
+        if (this.meta.myChar === "Falcon" && (this.aid("gentDing") || rhythm)) {
           const presses = this.jab.start == null ? null : this.jab.aEdges.filter((x) => x >= this.jab.start - 2 && x <= f).length;
-          if (s !== 47) this.audio.play("ding_gent");
-          else if (this.cfg.callouts?.gentMiss !== false) this.audio.play("gent_miss");
-          this.audio.event?.({ type: "gentleman", ok: s !== 47, presses });
+          if (this.aid("gentDing")) { if (s !== 47) this.audio.play("ding_gent"); else if (this.cfg.callouts?.gentMiss !== false) this.audio.play("gent_miss"); }
+          this.audio.event?.({ type: "gentleman", ok: s !== 47, presses, timing: this.jabTiming(), rhythm });
         }
       }
     }
@@ -210,6 +212,26 @@ class GameCoach {
   }
 
   // aids: "on" for plain toggles; timing cues are "off" | "training" (vs CPU only) | "always"
+  // ---- Gentleman rhythm (experimental, Falcon vs CPU): ticks for the 2nd and 3rd A press, timed from the moment
+  // jab 1 / jab 2 start (so hit freeze doesn't throw them off), learned from your own clean gentlemen.
+  gentRhythmOn() { return !!this.audio.live && this.meta.myChar === "Falcon" && !!this.meta.vsCpu && ["training", "always", true].includes(this.cfg.aids?.gentRhythm); }
+  gentTargets() { const g = this.cfg.gentRhythm || {}; return { t2: g.t2 ?? 9, t3: g.t3 ?? 10, hold: g.hold ?? 5 }; }
+  gentCue(which) {
+    if (!this.gentRhythmOn()) return;
+    const t = this.gentTargets(), lead = (this.cfg.aids?.leadMs ?? 50);
+    const ms = Math.max(0, (which === 1 ? t.t2 : t.t3) * (1000 / 60) - lead);
+    const id = setTimeout(() => this.audio.play(which === 1 ? "cue_gent" : "cue_gent2"), ms);
+    this.jab.timers.push(id); if (this.jab.timers.length > 6) this.jab.timers.shift();
+  }
+  // how this attempt went: how long the 1st A was held, and when the 2nd and 3rd presses came (frames after jab 1 / jab 2 began)
+  jabTiming() {
+    const j = this.jab; if (j.start == null) return null;
+    const presses = j.aEdges.filter((x) => x >= j.start - 2);
+    const p1 = presses[0], up1 = p1 == null ? null : j.aUps.find((x) => x > p1);
+    const p2 = presses.find((x) => x > j.start + 1), p3 = j.start2 == null ? null : presses.find((x) => x > j.start2 + 1);
+    const t = this.gentTargets();
+    return { hold: p1 != null && up1 != null ? up1 - p1 : null, p2: p2 == null ? null : p2 - j.start, p3: p3 == null || j.start2 == null ? null : p3 - j.start2, t2: t.t2, t3: t.t3, holdT: t.hold };
+  }
   aid(k) { const a = this.cfg.aids || {}; const v = a[k]; if (v === "always" || v === true) return true; if (v === "training") return !!this.meta.vsCpu; return false; }
   timingCues(m, pm, s) {
     if (!pm || !(this.aid("lcTiming") || this.aid("techTiming"))) return;

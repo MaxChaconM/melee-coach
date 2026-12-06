@@ -29,16 +29,20 @@ function draw() {
   }
   const sc = ctx.scout;
   // Gentleman aid: right after an attempt, the foot shows how it went (and this game's count)
-  if (inGame && gent.last && Date.now() - gent.at < 4000) { const g = gent.last;
-    $("#mfoot").innerHTML = g.ok ? `<span class="good">Gentleman ✓</span> <span class="k">${gent.ok}/${gent.n} this game</span>`
-      : `<span class="bad">Rapid jab</span>${g.presses ? ` <span class="k">· ${g.presses} A presses counted</span>` : ""} <span class="k">· ${gent.ok}/${gent.n}</span>`; return; }
+  if (inGame && gent.last && Date.now() - gent.at < (gent.last.rhythm ? 5000 : 4000)) { const g = gent.last;
+    const head = g.ok ? `<span class="good">Gentleman ✓</span>` : `<span class="bad">Rapid jab</span>`;
+    // rhythm test: how long the 1st A was held and how early (−) or late (+) the 2nd and 3rd presses were vs the ticks
+    const t = g.rhythm && g.timing; const off = (v, aim) => (v == null || aim == null ? "–" : `${v - aim > 0 ? "+" : ""}${v - aim}f`);
+    $("#mfoot").innerHTML = t ? `${head} <span class="k">hold ${t.hold ?? "–"}f · 2nd ${off(t.p2, t.t2)} · 3rd ${off(t.p3, t.t3)} · ${gent.ok}/${gent.n}</span>`
+      : g.ok ? `${head} <span class="k">${gent.ok}/${gent.n} this game</span>`
+      : `${head}${g.presses ? ` <span class="k">· ${g.presses} A presses counted</span>` : ""} <span class="k">· ${gent.ok}/${gent.n}</span>`; return; }
   $("#mfoot").innerHTML = inGame && sc ? (sc.first ? `<span class="k">First game</span> vs ${esc(sc.name)}` : `<span class="k">${esc(sc.name)} ${sc.w}–${sc.l}:</span> ${esc(sc.read || "no reads yet")}`)
     : ctx.focus ? `<span class="k">Focus:</span> ${esc(ctx.focus)}` : "";
 }
 api.on("mini", (d) => { ctx = { ...ctx, ...d }; draw(); });
 api.on("live", (s) => { live = s; inGame = true; draw(); });
 api.on("gameStart", () => { inGame = true; live = null; gent = { ok: 0, n: 0, last: null, at: 0 }; draw(); });
-api.on("aidEvent", (e) => { if (e?.type !== "gentleman") return; gent.n++; if (e.ok) gent.ok++; gent.last = e; gent.at = Date.now(); draw(); setTimeout(draw, 4100); });
+api.on("aidEvent", (e) => { if (e?.type !== "gentleman") return; gent.n++; if (e.ok) gent.ok++; gent.last = e; gent.at = Date.now(); draw(); setTimeout(draw, 5100); });
 api.on("gameEnd", () => { inGame = false; draw(); });
 $("#mclose").onclick = () => api.miniToggle(false);
 $("#mexpand").onclick = () => api.showMain();

@@ -1,11 +1,10 @@
 {
-  "version": "0.26.1",
+  "version": "0.27.0",
   "notes": [
-    "Cleaner Settings: explanations now sit behind a small ⓘ next to each setting (hover or click to read)",
-    "Aids: the play and custom-sound buttons line up in one column, for dropdowns and switches alike",
-    "Updates: Check now sits next to the status, and the launch-update and setup-guide rows line up with the rest",
-    "Replays & clips: shorter switch labels, details in the ⓘ"
+    "Test: Gentleman rhythm for Falcon, vs CPU only (Settings → Aids → Timing). A tick for your 2nd A and a higher one for your 3rd, timed from when jab 1 and jab 2 start",
+    "The ticks start from a default rhythm and move to the timing of your own clean gentlemen as you land them",
+    "The compact view shows how long you held the 1st A and how early or late your 2nd and 3rd presses were"
   ],
-  "file": "updates/app-0.26.1.mcupd",
+  "file": "updates/app-0.27.0.mcupd",
   "installer": false
 }

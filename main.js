@@ -25,7 +25,7 @@ process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
 const DEFAULTS = {
   connectCode: "", myPort: null, host: "127.0.0.1", port: 51441,
   callouts: { lcancel: true, missedTech: true, gentMiss: true }, lcancelSuccessTick: false, voice: true, cueVolume: 0.6,
-  aids: { lcDing: "always", techDing: "always", lcTiming: "training", techTiming: "training", gentDing: "training", leadMs: 50 },
+  aids: { lcDing: "always", techDing: "always", lcTiming: "training", techTiming: "training", gentDing: "training", gentRhythm: "off", leadMs: 50 },
   uiScale: 1, closeToTray: true, startWithWindows: false,
   importFolders: [path.join(os.homedir(), "Downloads", "MeleeUnlocked-0.9.201-win64", "MeleeUnlocked-0.9.201", "Replays"),
                   path.join(os.homedir(), "Documents", "Slippi")],
@@ -136,7 +136,16 @@ ipcMain.on("miniReady", () => { if (mini && !mini.isDestroyed()) mini.webContent
 ipcMain.on("showMain", () => { if (win) { win.show(); win.focus(); } });
 
 // Audio cues are played by the window (Web Audio), so they keep working while it's hidden in the tray.
-const audio = { play: (name) => send("cue", name), say: (text) => send("say", text), event: (e) => { send("aidEvent", e); try { if (mini && !mini.isDestroyed()) mini.webContents.send("aidEvent", e); } catch {} } };
+const audio = { live: true, play: (name) => send("cue", name), say: (text) => send("say", text), event: (e) => { learnGentleman(e); send("aidEvent", e); try { if (mini && !mini.isDestroyed()) mini.webContents.send("aidEvent", e); } catch {} } };
+// Gentleman rhythm: keep the timing of your last 30 clean gentlemen (vs CPU) and aim the ticks at their middle value
+function learnGentleman(e) {
+  if (e?.type !== "gentleman" || !e.ok || !e.rhythm || !e.timing) return;
+  const t = e.timing; if (t.p2 == null || t.p3 == null || t.p2 > 40 || t.p3 > 40) return;
+  const g = cfg.gentRhythm || {}; const sm = [...(g.samples || []), [t.p2, t.p3, t.hold]].slice(-30);
+  const med = (i) => { const v = sm.map((x) => x[i]).filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  cfg.gentRhythm = sm.length >= 3 ? { samples: sm, t2: med(0), t3: med(1), hold: med(2) ?? 5 } : { samples: sm };
+  saveConfig();
+}
 
 function createWindow(show = true) {
   win = new BrowserWindow({
