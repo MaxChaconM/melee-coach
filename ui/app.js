@@ -1491,6 +1491,7 @@ function renderSettingsInner() {
     </div></section>
     <section class="card"><h2>Aids</h2><div class="sub" style="margin:4px 0 12px">Sounds that help while you play. Pick the ones you want; training-only aids play just in games against a CPU.</div>
       <div class="set">
+        <span class="k">Practice mode</span><div>${sw("practiceMode", "Training-only aids play in every offline match", !!cfg.practiceMode)}<div class="h">For drilling with a friend, or with a CPU set up any way you like. Online games are never affected.<br><br>Melee's Training mode and UnclePunch's training mode don't send live game data to Melee Coach, so no aid can play there. Use a VS match against a CPU instead (for example infinite time, high stock count).</div></div>
         <span class="k aid-group">Success</span><div class="sub">A bright ding when you get it right.</div>
         <label class="k" for="aid-lcDing">Ding on a clean L-cancel</label><div><select id="aid-lcDing" data-aid="lcDing">
           <option value="off" ${(cfg.aids?.lcDing || "off") === "off" ? "selected" : ""}>Off</option>

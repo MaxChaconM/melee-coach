@@ -214,7 +214,7 @@ class GameCoach {
   // aids: "on" for plain toggles; timing cues are "off" | "training" (vs CPU only) | "always"
   // ---- Gentleman rhythm (experimental, Falcon vs CPU): ticks for the 2nd and 3rd A press, timed from the moment
   // jab 1 / jab 2 start (so hit freeze doesn't throw them off), learned from your own clean gentlemen.
-  gentRhythmOn() { return !!this.audio.live && this.meta.myChar === "Falcon" && !!this.meta.vsCpu && ["training", "always", true].includes(this.cfg.aids?.gentRhythm); }
+  gentRhythmOn() { return !!this.audio.live && this.meta.myChar === "Falcon" && (!!this.meta.vsCpu || (!!this.cfg.practiceMode && !this.meta.online)) && ["training", "always", true].includes(this.cfg.aids?.gentRhythm); }
   gentTargets() { const g = this.cfg.gentRhythm || {}; return { t2: g.t2 ?? 9, t3: g.t3 ?? 10, hold: g.hold ?? 5 }; }
   gentCue(which) {
     if (!this.gentRhythmOn()) return;
@@ -232,7 +232,7 @@ class GameCoach {
     const t = this.gentTargets();
     return { hold: p1 != null && up1 != null ? up1 - p1 : null, p2: p2 == null ? null : p2 - j.start, p3: p3 == null || j.start2 == null ? null : p3 - j.start2, t2: t.t2, t3: t.t3, holdT: t.hold };
   }
-  aid(k) { const a = this.cfg.aids || {}; const v = a[k]; if (v === "always" || v === true) return true; if (v === "training") return !!this.meta.vsCpu; return false; }
+  aid(k) { const a = this.cfg.aids || {}; const v = a[k]; if (v === "always" || v === true) return true; if (v === "training") return !!this.meta.vsCpu || (!!this.cfg.practiceMode && !this.meta.online); return false; }
   timingCues(m, pm, s) {
     if (!pm || !(this.aid("lcTiming") || this.aid("techTiming"))) return;
     const air = m.isAirborne !== false && m.isAirborne !== 0;

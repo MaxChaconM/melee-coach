@@ -25,7 +25,7 @@ process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
 const DEFAULTS = {
   connectCode: "", myPort: null, host: "127.0.0.1", port: 51441,
   callouts: { lcancel: true, missedTech: true, gentMiss: true }, lcancelSuccessTick: false, voice: true, cueVolume: 0.6,
-  aids: { lcDing: "always", techDing: "always", lcTiming: "training", techTiming: "training", gentDing: "training", gentRhythm: "off", leadMs: 50 },
+  aids: { lcDing: "always", techDing: "always", lcTiming: "training", techTiming: "training", gentDing: "training", gentRhythm: "off", leadMs: 50 }, practiceMode: false,
   uiScale: 1, closeToTray: true, startWithWindows: false,
   importFolders: [path.join(os.homedir(), "Downloads", "MeleeUnlocked-0.9.201-win64", "MeleeUnlocked-0.9.201", "Replays"),
                   path.join(os.homedir(), "Documents", "Slippi")],
