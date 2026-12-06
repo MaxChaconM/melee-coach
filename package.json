@@ -1,6 +1,6 @@
 {
   "name": "melee-coach",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "description": "Live coaching and replay analysis for Super Smash Bros. Melee",
   "main": "main.js",
   "scripts": {
@@ -71,9 +71,9 @@
     "afterPack": "build/afterPack.js"
   },
   "notes": [
-    "Games vs a CPU are now training: they no longer count in your record, matchups, progress, highlights, weekly focus, scouting or session recaps",
-    "Games and Review have a Matches / Training switch, so your CPU games are still there to look through and review",
-    "Home has a Training card: your L-cancels, techs and Gentleman rate vs a CPU over the last 2 weeks, next to the same numbers in your matches"
+    "Controllers: note the day you switched controllers (Settings → You → Controller), and every game is matched to the controller you were using",
+    "Progress → By controller: L-cancel rate, how your missed L-cancels split (early, late, no press), missed techs, Gentleman rate and neutral, side by side per controller. Misses that lean late can point to input delay",
+    "Fix: the date picker for controllers starts on your local date"
   ],
   "repository": "github:MaxChaconM/melee-coach"
 }

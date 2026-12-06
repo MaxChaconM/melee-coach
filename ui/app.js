@@ -1394,6 +1394,31 @@ function trainingCard() {
   return `<section class="card trcard"><div class="card-head"><h2>Training</h2><span class="sub">${tr.length} game${tr.length === 1 ? "" : "s"} vs a CPU · last 2 weeks · not in your records</span>
     <button class="linkbtn end" data-scopego="training">Open →</button></div>${rows ? `<div class="trrows">${rows}</div>` : `<div class="sub" style="margin-top:8px">Not enough landings or techs yet to compare.</div>`}</section>`;
 }
+// ---- controllers: you note when you switched; every game is matched to the controller in use that day
+const ctrlList = () => (cfg.controllers || []).slice().sort((a, b) => a.from.localeCompare(b.from));
+function controllerOf(g) { const d = new Date(g.startedAt), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  let name = "Usual controller"; for (const c of ctrlList()) if (c.from <= day) name = c.name; return name; }
+const shortDate = (iso) => new Date(iso + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+function controllerCard() {
+  const cl = ctrlList(); if (!cl.length) return `<section class="card"><div class="card-head"><h2>By controller</h2></div>
+    <div class="sub" style="margin-top:6px">Playing on a different controller? Note when you switched in Settings → You, and your timing is compared per controller here.</div>
+    <button class="btn" style="margin-top:10px" data-gotab="general">Set up</button></section>`;
+  const by = new Map(); for (const g of matchGames.filter((g) => g.complete !== false)) { const c = controllerOf(g); if (!by.has(c)) by.set(c, []); by.get(c).push(g); }
+  const names = [...new Set(["Usual controller", ...cl.map((c) => c.name)])].filter((n) => by.has(n) || n !== "Usual controller");
+  const col = (n) => { const l = by.get(n) || []; const t = aggSummaries(l), v = metricVals(t);
+    const miss = t.lcEarly + t.lcLate + t.lcNone, early = miss ? Math.round((100 * t.lcEarly) / miss) : null, late = miss ? Math.round((100 * t.lcLate) / miss) : null;
+    const cell = (k) => { const m = metric(k); return m.min(t) ? `<b class="${tone(m, v[k])}">${fmt(v[k], m.unit)}</b>` : `<span class="sub">–</span>`; };
+    const per = cl.find((c) => c.name === n);
+    return { n, l, html: `<div class="ctrlcol"><div class="ctrlname"><b>${esc(n)}</b><span class="sub">${per ? `since ${shortDate(per.from)}` : "before you switched"} · ${l.length} game${l.length === 1 ? "" : "s"}</span></div>
+      <div class="ctrlrow"><span>L-cancel</span>${cell("lc")}</div>
+      <div class="ctrlrow"><span>Missed L-cancels</span>${miss ? `<b class="ctrlmiss">${early}% early · ${late}% late · ${100 - early - late}% no press</b>` : `<span class="sub">–</span>`}</div>
+      <div class="ctrlrow"><span>Missed techs</span>${cell("tech")}</div><div class="ctrlrow"><span>Gentleman rate</span>${cell("gent")}</div>
+      <div class="ctrlrow"><span>Neutral</span>${cell("neutral")}</div></div>` }; };
+  const cols = names.map(col), withData = cols.filter((c) => c.l.length);
+  const note = withData.length < 2 ? `<div class="sub" style="margin-top:10px">${withData.length ? `All your tracked games so far are on ${esc(withData[0].n)}. Play some on another controller and the numbers line up side by side.` : "No games yet."}</div>` : "";
+  return `<section class="card"><div class="card-head"><h2>By controller</h2><span class="sub">matches only · misses that lean late can mean input delay</span><button class="linkbtn end" data-gotab="general">Edit</button></div>
+    <div class="ctrlcols">${cols.filter((c) => c.l.length || withData.length < 2).map((c) => c.html).join("")}</div>${note}</section>`;
+}
 function focusValue(f) {
   const since = Date.parse(f.since), m = metric(f.key);
   const after = realGames().filter((g) => Date.parse(g.startedAt) >= since), prac = trainGames.filter((g) => Date.parse(g.startedAt) >= since);
@@ -1448,6 +1473,7 @@ function renderProgress() {
       <div class="seg" style="margin-left:auto;flex-wrap:wrap">${METRICS.map((x) => `<button class="${x.key === m.key ? "on" : ""}" data-prog="${x.key}">${x.name}</button>`).join("")}</div></div>
     ${focusCard(false)}
     <section class="card"><div class="card-head"><h2 id="progTitle">${m.name}</h2><span class="sub">last ${chart.length} sessions</span></div><div id="progChart" data-n="24">${progressBars(chart, m)}</div></section>
+    ${controllerCard()}
     <section class="card"><h2>Sessions</h2><div class="tablewrap"><table style="margin-top:10px"><tr><th>Session</th><th>Games</th><th>Record</th>
       ${["lc", "tech", "opk", "dpo", "gent", "knee"].map((k) => `<th>${metric(k).name}</th>`).join("")}</tr>
       ${rows.map(({ s, v, r }) => `<tr><td>${day(s.start)} <span class="sub">${clock(s.start)}</span></td><td>${s.games.length}</td><td>${r.w}–${r.l}</td>
@@ -1510,6 +1536,9 @@ function renderSettingsInner() {
     <section class="card"><h2>You</h2><div class="set" style="margin-top:14px">
       <label class="k" for="cc">Connect code</label><div><input id="cc" type="text" data-set="connectCode" value="${esc(cfg.connectCode)}" placeholder="ABCD#123"><div class="h">How the coach finds you in online games.</div></div>
       <label class="k" for="mp">Your port in local games</label><div><select id="mp" data-set="myPort"><option value="">Automatic (your main if only one player has it, else port 1)</option>${[1, 2, 3, 4].map((p) => `<option value="${p}" ${cfg.myPort === p ? "selected" : ""}>Port ${p}</option>`).join("")}</select></div>
+      <span class="k">Controller</span><div class="ctrlset"><div class="h">Note the day you switched controllers, and Progress compares your timing per controller. Games before the first entry count as your usual controller.</div>
+        ${ctrlList().map((c) => `<div class="ctrlitem"><b>${esc(c.name)}</b><span class="sub">since ${shortDate(c.from)}</span><button class="btn icon" data-ctrldel="${esc(c.from)}|${esc(c.name)}" aria-label="Remove ${esc(c.name)}" data-tip="Remove">✕</button></div>`).join("")}
+        <div class="ctrladd"><input type="text" id="ctrlName" placeholder="Controller name, e.g. 8BitDo" maxlength="40"><input type="date" id="ctrlFrom" value="${(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })()}"><button class="btn" data-ctrladd>Add</button></div></div>
     </div></section>
     <section class="card"><h2>Aids</h2><div class="sub" style="margin:4px 0 12px">Sounds that help while you play. Pick the ones you want; training-only aids play just in games against a CPU.</div>
       <div class="set">
@@ -1712,6 +1741,9 @@ function bind(el) {
   $$("[data-scopego]", el).forEach((b) => b.onclick = () => go("games", { scope: b.dataset.scopego, opp: null, gsOpen: null, gsort: null, gameOpen: false }));
   $$("[data-scope]", el).forEach((b) => b.onclick = () => { if ((ui.scope || "matches") === b.dataset.scope) return;
     ui.scope = b.dataset.scope; ui.opp = null; ui.session = null; ui.rGame = null; ui.rEvent = null; ui.gsOpen = null; ui.gsort = null; ui.gameOpen = false; closeDrawer(); ui._swap = true; render(); });
+  $$("[data-ctrladd]", el).forEach((b) => b.onclick = async () => { const n = $("#ctrlName", el).value.trim(), d = $("#ctrlFrom", el).value; if (!n || !d) return $("#ctrlName", el).focus();
+    cfg = await api.setConfig({ controllers: [...(cfg.controllers || []).filter((c) => c.from !== d), { name: n, from: d }] }); render(); });
+  $$("[data-ctrldel]", el).forEach((b) => b.onclick = async () => { const [d, n] = b.dataset.ctrldel.split("|"); cfg = await api.setConfig({ controllers: (cfg.controllers || []).filter((c) => !(c.from === d && c.name === n)) }); render(); });
   $$("[data-act=replayGuide]", el).forEach((b) => b.onclick = () => Intro.replay(true));
   $$("[data-gotab]", el).forEach((b) => b.onclick = () => { ui.setTab = b.dataset.gotab; ui.setQ = ""; go("settings"); });
   $$("[data-setuphide]", el).forEach((b) => b.onclick = async () => { cfg = await api.setConfig({ setupHidden: { ...(cfg.setupHidden || {}), [b.dataset.setuphide]: true } }); render(); });
