@@ -1,8 +1,9 @@
 {
-  "version": "0.32.0",
+  "version": "0.32.1",
   "notes": [
-    "Melee sounds (Settings → Aids): load Melee's own sounds from your ISO, click to hear them, and use any of them for any aid. Read on your PC, nothing downloaded or shared"
+    "Melee sounds by default: when your ISO can be read, a clean L-cancel or tech plays Melee sound 207 and every miss plays 121. Any sound you pick for an aid still comes first, and you can switch this off in Settings → Aids → Melee sounds",
+    "Melee sounds now load from your ISO by themselves when the app starts"
   ],
-  "file": "updates/app-0.32.0.mcupd",
+  "file": "updates/app-0.32.1.mcupd",
   "installer": false
 }

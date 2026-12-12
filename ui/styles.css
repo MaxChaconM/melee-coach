@@ -1192,3 +1192,4 @@ li.ok .iwic { animation: iwPop .35s cubic-bezier(.3,1.5,.5,1) both; } @keyframes
 .mstile b { font-size: 13px; font-variant-numeric: tabular-nums; } .mstile span { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mstile:hover { background: rgba(255,255,255,.07); } .mstile.sel { border-color: var(--acc, var(--teal)); background: color-mix(in srgb, var(--acc, var(--teal)) 15%, transparent); }
 .msuse { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); min-height: 34px; }
+.msdef { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; } .mstile.def { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--acc, var(--teal)) 70%, transparent); }
