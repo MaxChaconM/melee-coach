@@ -1185,3 +1185,10 @@ li.ok .iwic { animation: iwPop .35s cubic-bezier(.3,1.5,.5,1) both; } @keyframes
 .rcrow { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 12px; font-size: 13.5px; }
 .rcrow b { font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; } .rcrow b.good { color: var(--teal); } .rcrow b.mid { color: var(--yellow); } .rcrow b.bad { color: var(--red); }
 .rcrow .sub { grid-column: 1 / -1; font-size: 12px; margin-top: -2px; } .rcrow .sub + .sub { margin-top: -4px; }
+/* Melee sound browser */
+.msbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.msgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 280px; overflow: auto; padding: 2px; }
+.mstile { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: inherit; font: inherit; cursor: pointer; transition: background .12s, border-color .12s; }
+.mstile b { font-size: 13px; font-variant-numeric: tabular-nums; } .mstile span { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mstile:hover { background: rgba(255,255,255,.07); } .mstile.sel { border-color: var(--acc, var(--teal)); background: color-mix(in srgb, var(--acc, var(--teal)) 15%, transparent); }
+.msuse { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); min-height: 34px; }

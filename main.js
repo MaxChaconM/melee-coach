@@ -491,6 +491,21 @@ ipcMain.handle("pickSound", async (_e, key) => {
   if (r.canceled || !r.filePaths[0]) return null;
   cfg = { ...cfg, aidSounds: { ...(cfg.aidSounds || {}), [key]: r.filePaths[0] } }; saveConfig(); return cfg;
 });
+// ---------------------------------------------------------------- Melee's own sounds (from the player's ISO)
+const meleeSnd = require("./engine/meleesounds");
+const MS_DIR = () => path.join(USER, "melee-sounds");
+const msList = () => { const x = meleeSnd.load(MS_DIR()); return x ? x.list.filter((s) => fs.existsSync(s.file)) : null; };
+const msPublic = (l) => l && l.map(({ i, id, dur, rate }) => ({ i, id, dur, rate }));
+ipcMain.handle("meleeSounds", () => msPublic(msList()));
+ipcMain.handle("meleeSoundsLoad", () => {
+  try { const iso = cfg.isoPath || require("./engine/vanilla").slippiIsoPath();
+    if (!iso || !fs.existsSync(iso)) return { error: "Melee ISO not found. Set it in Settings → Replays & clips (or in Slippi Launcher)." };
+    const list = meleeSnd.extract(iso, MS_DIR()); console.log(`[sounds] read ${list.length} sounds from the ISO`); return { list: msPublic(list) };
+  } catch (e) { console.error("[sounds]", e); return { error: e.message }; }
+});
+ipcMain.handle("readMeleeSound", (_e, i) => { const s = (msList() || []).find((x) => x.i === i); if (!s) return null; const b = fs.readFileSync(s.file); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); });
+ipcMain.handle("useMeleeSound", (_e, { key, i }) => { const s = (msList() || []).find((x) => x.i === i); if (!s || !key) return null;
+  cfg = { ...cfg, aidSounds: { ...(cfg.aidSounds || {}), [key]: s.file } }; saveConfig(); return cfg; });
 ipcMain.handle("clearSound", (_e, key) => { const a = { ...(cfg.aidSounds || {}) }; delete a[key]; cfg = { ...cfg, aidSounds: a }; saveConfig(); return cfg; });
 ipcMain.handle("readSound", (_e, key) => { const f = (cfg.aidSounds || {})[key]; if (!f) return null; try { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } catch { return null; } });
 // Report a problem: one readable text file with the note, versions, settings (secrets removed) and recent logs
