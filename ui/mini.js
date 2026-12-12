@@ -36,7 +36,7 @@ function draw() {
     $("#mfoot").innerHTML = t ? `${head} <span class="k">hold ${t.hold ?? "–"}f · 2nd ${off(t.p2, t.t2)} · 3rd ${off(t.p3, t.t3)} · ${gent.ok}/${gent.n}</span>`
       : g.ok ? `${head} <span class="k">${gent.ok}/${gent.n} this game</span>`
       : `${head}${g.presses ? ` <span class="k">· ${g.presses} A presses counted</span>` : ""} <span class="k">· ${gent.ok}/${gent.n}</span>`; return; }
-  $("#mfoot").innerHTML = inGame && sc ? (sc.first ? `<span class="k">First game</span> vs ${esc(sc.name)}` : `<span class="k">${esc(sc.name)} ${sc.w}–${sc.l}:</span> ${esc(sc.read || "no reads yet")}`)
+  $("#mfoot").innerHTML = inGame && sc ? (sc.first ? `<span class="k">First game</span> vs ${esc(sc.name)}${sc.note ? ` · ✎ ${esc(sc.note)}` : ""}` : `<span class="k">${esc(sc.name)} ${sc.w}–${sc.l}:</span> ${sc.note ? `✎ ${esc(sc.note)}` : esc(sc.read || "no reads yet")}`)
     : ctx.focus ? `<span class="k">Focus:</span> ${esc(ctx.focus)}` : "";
 }
 api.on("mini", (d) => { ctx = { ...ctx, ...d }; draw(); });

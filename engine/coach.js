@@ -2,6 +2,8 @@
 const CHAR = ["Falcon","DK","Fox","Game & Watch","Kirby","Bowser","Link","Luigi","Mario","Marth","Mewtwo","Ness",
   "Peach","Pikachu","Ice Climbers","Puff","Samus","Yoshi","Zelda","Sheik","Falco","Young Link","Doc","Roy","Pichu","Ganon"];
 const STAGE = { 2: "Fountain of Dreams", 3: "Pokémon Stadium", 8: "Yoshi's Story", 28: "Dream Land", 31: "Battlefield", 32: "Final Destination" };
+// x of each legal stage's ledge (the stage is symmetric), for telling when someone is offstage
+const EDGE = { 2: 63.35, 3: 87.75, 8: 56, 28: 77.27, 31: 68.4, 32: 85.57 };
 const MOVE = {1:"misc",2:"jab",3:"jab",4:"jab",5:"rapid jab",6:"dash attack",7:"ftilt",8:"utilt",9:"dtilt",10:"fsmash",
   11:"usmash",12:"dsmash",13:"nair",14:"knee",15:"bair",16:"uair",17:"stomp",18:"falcon punch",19:"raptor boost",
   20:"falcon dive",21:"falcon kick",50:"getup attack",51:"getup attack",52:"pummel",53:"fthrow",54:"bthrow",
@@ -81,7 +83,7 @@ class GameCoach {
   newStock() {
     this.stocks.push({
       n: this.stocks.length + 1, startFrame: this.frameNo, endFrame: null, lostBy: null, killMove: null,
-      landings: [], techs: 0, missedTechs: 0, tech: {}, getups: {}, ledge: {},
+      landings: [], techs: 0, missedTechs: 0, tech: {}, getups: {}, ledge: {}, recov: [], edge: [], death: null,
       jab3: 0, gentlemen: 0, rapid: 0, knees: 0, sweetKnees: 0,
       dmgDealt: 0, dmgTaken: 0, kills: 0,
     });
@@ -181,16 +183,18 @@ class GameCoach {
       }
       if (pm) { const taken = m.percent - pm.percent; if (taken > 0.01) st.dmgTaken += taken; }
     }
+    this.offstage("me", m, pm, o, st, f); this.offstage("opp", o, po, m, st, f);
     this.trackConversion("mine", o, po, moveName(m.lastAttackLanded, this.me.characterId), f);
     this.trackConversion("theirs", m, pm, moveName(o.lastAttackLanded, this.opp.characterId), f);
 
     // --- stock changes ---
     if (po && o.stocksRemaining < po.stocksRemaining) {
-      st.kills++;
+      st.kills++; this.endOffstage("opp", st, "died");
       this.endConversion("mine", f, true);
     }
     if (pm && m.stocksRemaining < pm.stocksRemaining) {
       st.endFrame = f; st.lostBy = "ko";
+      const ep = this.off?.me; st.death = ep ? (ep.control ? "recovery" : "launched") : "onstage"; this.endOffstage("me", st, "died");
       st.killMove = moveName(o.lastAttackLanded, this.opp.characterId);
       this.endConversion("theirs", f, true);
       this.flushPending();
@@ -231,6 +235,36 @@ class GameCoach {
     const p2 = presses.find((x) => x > j.start + 1), p3 = j.start2 == null ? null : presses.find((x) => x > j.start2 + 1);
     const t = this.gentTargets();
     return { hold: p1 != null && up1 != null ? up1 - p1 : null, p2: p2 == null ? null : p2 - j.start, p3: p3 == null || j.start2 == null ? null : p3 - j.start2, t2: t.t2, t3: t.t3, holdT: t.hold };
+  }
+  // ---- offstage: your recoveries and your edgeguards. An episode starts when someone is past the ledge (or below
+  // the stage near it) in the air, and ends on a ledge grab, landing back on stage, or a lost stock. It only counts
+  // as a recovery / edgeguard if the player had control at some point (not just flying off after a kill hit).
+  offstage(who, c, pc, other, st, f) {
+    const edge = EDGE[this.meta.stageId]; if (!edge || !c) return;
+    this.off ||= { me: null, opp: null };
+    const x = Math.abs(c.positionX), y = c.positionY, s = c.actionStateId;
+    const out = c.isAirborne !== false && (x > edge + 2 || (y < -6 && x > edge - 12));
+    this.lastHit ||= { me: -1e9, opp: -1e9 };
+    if (pc && c.percent > pc.percent + 0.5) this.lastHit[who] = f;
+    let ep = this.off[who];
+    // only being knocked out there counts (hit in the last 1.5 s), never ledge hangs, drops or ledge stalling
+    const onLedge = s >= 252 && s <= 263;
+    if (!ep) { if (out && s > 10 && !onLedge && f - this.lastHit[who] <= 90) ep = this.off[who] = { start: f, control: false, hit: false, near: false, went: false }; else return; }
+    const damaged = (s >= 75 && s <= 91) || s === 38 || s <= 10;
+    if (!damaged) ep.control = true;
+    if (pc && c.percent > pc.percent + 0.5 && ep.control && f > ep.start + 2) ep.hit = true;
+    const ox = Math.abs(other.positionX);
+    if (who === "me" && ox > edge - 15) ep.near = true;                         // they were at the ledge or out there
+    if (who === "opp" && other.isAirborne !== false && (ox > edge + 2 || (other.positionY < -6 && ox > edge - 12))) ep.went = true; // you went out after them
+    if (s === 252 || s === 253) return this.endOffstage(who, st, "ledge");
+    if (c.isAirborne === false && x <= edge) return this.endOffstage(who, st, "stage");
+    if (f - ep.start > 1200) return this.endOffstage(who, st, null);
+  }
+  endOffstage(who, st, outcome) {
+    const ep = this.off?.[who]; if (!ep) return; this.off[who] = null;
+    if (!ep.control || !outcome) return;
+    if (who === "me") st.recov.push({ o: outcome, hit: ep.hit, near: ep.near });
+    else st.edge.push({ o: outcome === "died" ? "kill" : "back", hit: ep.hit, went: ep.went });
   }
   aid(k) { const a = this.cfg.aids || {}; const v = a[k]; if (v === "always" || v === true) return true; if (v === "training") return !!this.meta.vsCpu || (!!this.cfg.practiceMode && !this.meta.online); return false; }
   timingCues(m, pm, s) {
@@ -305,7 +339,7 @@ class GameCoach {
       result = m.stocksRemaining > o.stocksRemaining ? "win" : m.stocksRemaining < o.stocksRemaining ? "loss" : "unknown";
     const game = {
       ...this.meta, result, endMethod: gameEnd?.gameEndMethod ?? null, complete: gameEnd?.gameEndMethod !== 7,
-      v: 4, oppHabits: this.oppHabits, durationFrames: this.frameNo, endStocks: { me: m?.stocksRemaining ?? null, opp: o?.stocksRemaining ?? null },
+      v: 5, oppHabits: this.oppHabits, durationFrames: this.frameNo, endStocks: { me: m?.stocksRemaining ?? null, opp: o?.stocksRemaining ?? null },
       stocks: this.stocks.map((x) => ({ ...x, dmgDealt: Math.round(x.dmgDealt), dmgTaken: Math.round(x.dmgTaken) })),
       conversions: this.conversions,
     };
@@ -336,6 +370,15 @@ function totals(g) {
     oppDmgPerOpening: theirs.length ? +(theirs.reduce((a, c) => a + c.damage, 0) / theirs.length).toFixed(1) : null,
     neutralWin: mine.length + theirs.length ? Math.round((100 * mine.length) / (mine.length + theirs.length)) : null,
     getups: merge("getups"), ledge: merge("ledge"), tech: merge("tech"),
+    // recoveries (yours) and edgeguards (on them); old games without this data give zeros
+    ...(() => { const rc = g.stocks.flatMap((s) => s.recov || []), eg = g.stocks.flatMap((s) => s.edge || []);
+      const dt = (k) => g.stocks.filter((s) => s.death === k).length;
+      return { recovN: rc.length, recovBack: rc.filter((r) => r.o !== "died").length, recovLedge: rc.filter((r) => r.o === "ledge").length,
+        recovHit: rc.filter((r) => r.hit).length, recovHitDied: rc.filter((r) => r.hit && r.o === "died").length, recovNear: rc.filter((r) => r.near).length,
+        deathRecovery: dt("recovery"), deathLaunched: dt("launched"), deathOnstage: dt("onstage"),
+        edgeN: eg.length, edgeKills: eg.filter((e) => e.o === "kill").length, edgeHit: eg.filter((e) => e.hit).length,
+        edgeWent: eg.filter((e) => e.went).length, edgeWentKills: eg.filter((e) => e.went && e.o === "kill").length,
+        edgeTracked: g.stocks.some((s) => Array.isArray(s.recov)) ? 1 : 0 }; })(),
   };
 }
 

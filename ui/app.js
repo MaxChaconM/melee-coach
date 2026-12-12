@@ -68,7 +68,9 @@ const metricVals = (t) => Object.fromEntries(METRICS.map((m) => [m.key, m.min(t)
 
 function aggSummaries(list) {
   const t = { lcOk: 0, lcTotal: 0, lcEarly: 0, lcLate: 0, lcNone: 0, techs: 0, missedTechs: 0, jab3: 0, gentlemen: 0, knees: 0, sweetKnees: 0,
-    openings: 0, oppOpenings: 0, kills: 0, deaths: 0, dmgOpen: 0 };
+    openings: 0, oppOpenings: 0, kills: 0, deaths: 0, dmgOpen: 0,
+    recovN: 0, recovBack: 0, recovLedge: 0, recovHit: 0, recovHitDied: 0, recovNear: 0, deathRecovery: 0, deathLaunched: 0, deathOnstage: 0,
+    edgeN: 0, edgeKills: 0, edgeHit: 0, edgeWent: 0, edgeWentKills: 0, edgeTracked: 0 };
   for (const g of list) { const x = g.totals; for (const k of Object.keys(t)) if (k !== "dmgOpen") t[k] += x[k] || 0;
     t.dmgOpen += (x.dmgPerOpening || 0) * (x.openings || 0); }
   t.ledge = mergeObj(list.map((g) => g.totals.ledge)); t.getups = mergeObj(list.map((g) => g.totals.getups));
@@ -224,7 +226,7 @@ function render() {
   if (anim) { clearTimeout(animClear); el.classList.remove("enter", "swap"); void el.offsetWidth; el.classList.add(anim); animClear = setTimeout(() => el.classList.remove("enter", "swap"), anim === "enter" ? 750 : 400); }
   if (entering) { ui._lastView = view + (cfg.game || ""); ui._countUp = true; }
   ui._swap = false;
-  softPaint = !entering && view !== "review";
+  softPaint = !entering;
   applyGame();
   if (cfg.game === "rivals" && view !== "settings") {
     paint(el, view === "games" ? renderR2Games() : view === "matchups" ? renderR2Matchups() : view === "review" ? renderR2Review()
@@ -233,7 +235,7 @@ function render() {
   }
   if (view === "home") paint(el, renderHome());
   else if (view === "games") { renderGames(el); return; }
-  else if (view === "review") el.innerHTML = renderReview();
+  else if (view === "review") paint(el, renderReview());
   else if (view === "progress") paint(el, renderProgress());
   else if (view === "matchups") paint(el, renderMatchups());
   else if (view === "highlights") { paint(el, renderHighlights()); markHlClips(); }
@@ -633,7 +635,8 @@ function gameTop(g, full) {
       <div class="ssfocus"><b>${m.name}</b>
         <span>this ${ui.stock === "all" ? "game" : "stock"} <b class="${tone(m, v)}">${fmt(v, m.unit)}</b></span><span>your average <b>${fmt(avg[m.key], m.unit)}</b></span>
         <span>same day <b>${fmt(sameDay[m.key], m.unit)}</b></span><span>target <b>${m.good === "up" ? "≥" : "≤"} ${target(m)}${m.unit}</b></span>
-        <div class="why">${m.why}${m.drill ? ` <span class="sub">${m.drill}</span>` : ""}</div></div></section>`;
+        <div class="why">${m.why}${m.drill ? ` <span class="sub">${m.drill}</span>` : ""}</div></div></section>
+    ${g.oppCode && !g.vsCpu ? `<section class="card">${noteBox(g.oppCode, g.oppName || g.oppCode)}</section>` : ""}`;
 }
 
 function gameDeep(g) {
@@ -817,7 +820,7 @@ function renderReview() {
             <button class="btn icon" data-gstep="1" ${idx >= gs.length - 1 ? "disabled" : ""} aria-label="Next match" title="Next match in this session">›</button>
             <button class="btn" data-game="${esc(sum.id)}">Stats</button>
             <button class="btn" data-act="recordSession" title="Record every match in this session that doesn't have a video yet">Record session</button></span></div>
-        <div class="clipbox" id="clipBox" data-gid="${esc(sum.id)}" style="margin-top:14px"><div class="viewer-ph"><div class="sub">Loading…</div></div></div>
+        <div class="clipbox" id="clipBox" data-gid="${esc(sum.id)}" data-fillkey="${esc(sum.id)}" style="margin-top:14px"><div class="viewer-ph"><div class="sub">Loading…</div></div></div>
         <div class="evchips" role="group" aria-label="Show events">${Object.entries(EV).map(([k, v]) => `<button class="evchip ${ui.evOn[k] ? "on" : ""}" data-evt="${k}" aria-pressed="${!!ui.evOn[k]}">
           <i style="background:${v.color}"></i>${v.label}<b>${counts[k]}</b></button>`).join("")}</div>
       </section>
@@ -868,6 +871,9 @@ const clipState = {}; // key -> { state: "queued"|"rendering"|"encoding"|"error"
 let player = null; // { v, events, meta, gid, select(e) }
 async function loadMatch() {
   const box = $("#clipBox"); if (!box) return; const gid = box.dataset.gid;
+  // the video box stays as it is while you're on the same match; switching matches stops the old video first
+  if (player && player.gid !== gid) { try { player.v.pause(); } catch {} player = null; }
+  box.dataset.filled = gid;
   const sum = games.find((x) => x.id === gid); const fullKey = `${gid}_full`;
   const stale = () => !box.isConnected || box.dataset.gid !== gid;
   const info = await api.clipInfo({ gameId: gid, frame: "full" });
@@ -1311,6 +1317,37 @@ function muToggle() {
     <div class="seg end" role="group" aria-label="View"><button class="${ui.muMode !== "players" ? "on" : ""}" data-mumode="chars">Characters</button><button class="${ui.muMode === "players" ? "on" : ""}" data-mumode="players">Players</button></div></div>`;
 }
 
+// ---- recovery & edgeguards in a matchup, next to your average across all matchups
+function recoveryCard(c, list) {
+  const tracked = (l) => l.filter((g) => g.totals?.edgeTracked);
+  const L = tracked(list); if (!L.length) return list.length ? `<section class="card"><div class="card-head"><h2>Recovery &amp; edgeguards</h2></div><div class="sub" style="margin-top:6px">Being worked out from your replays. These numbers fill in shortly (games whose replay file isn't on this PC can't be analysed for this).</div></section>` : "";
+  const t = aggSummaries(L), a = aggSummaries(tracked(games));
+  const p = (n, d) => (d ? Math.round((100 * n) / d) : null);
+  const back = p(t.recovBack, t.recovN), backAll = p(a.recovBack, a.recovN), eg = p(t.edgeKills, t.edgeN), egAll = p(a.edgeKills, a.edgeN);
+  const cmp = (v, avg, goodUp = true) => v == null || avg == null || L.length === tracked(games).length ? "" : `<span class="sub">your average ${avg}%</span>`;
+  const tn = (v, avg, goodUp = true) => v == null || avg == null ? "" : (goodUp ? v >= avg : v <= avg) ? "good" : v >= avg - 8 && goodUp ? "mid" : "bad";
+  const outs = t.edgeWent ? p(t.edgeWentKills, t.edgeWent) : null, stay = t.edgeN - t.edgeWent ? p(t.edgeKills - t.edgeWentKills, t.edgeN - t.edgeWent) : null;
+  const deaths = t.deathRecovery + t.deathLaunched + t.deathOnstage;
+  const tips = [];
+  if (back != null && backAll != null && t.recovN >= 6 && back < backAll - 8) tips.push(`You make it back less vs ${c} (${back}%) than usual (${backAll}%). Mix up your recovery: ledge, high, and when you use up-B.`);
+  if (deaths >= 3 && t.deathRecovery / deaths >= 0.6) tips.push(`${t.deathRecovery} of your ${deaths} deaths vs ${c} came while you were recovering, not from the hit itself. Your recovery is where this matchup takes stocks.`);
+  if (t.recovHit >= 3 && t.recovHitDied / t.recovHit >= 0.6) tips.push(`When ${c} hits you during a recovery, you die ${p(t.recovHitDied, t.recovHit)}% of the time. Avoid predictable timing on the way back.`);
+  if (outs != null && stay != null && t.edgeWent >= 3 && t.edgeN - t.edgeWent >= 3 && outs > stay + 15) tips.push(`Going out after ${c} takes the stock ${outs}% of the time, vs ${stay}% when you stay in. Go out more.`);
+  if (eg != null && t.edgeN >= 6 && eg < 15) tips.push(`${c} gets back ${100 - eg}% of the time from offstage. Edgeguards are free stocks you're leaving.`);
+  const row = (label, val, sub) => `<div class="rcrow"><span>${label}</span><b class="${val.cls || ""}">${val.v}</b>${sub || ""}</div>`;
+  return `<section class="card"><div class="card-head"><h2>Recovery &amp; edgeguards</h2><span class="sub">${L.length} game${L.length === 1 ? "" : "s"}</span></div>
+    <div class="grid2 rcgrid">
+      <div><div class="eyebrow">Your recovery</div>
+        ${row("Made it back", { v: back == null ? "–" : `${back}%`, cls: tn(back, backAll) }, `<span class="sub">${t.recovBack} of ${t.recovN}</span>${cmp(back, backAll)}`)}
+        ${row("Back to the ledge", { v: t.recovBack ? `${p(t.recovLedge, t.recovBack)}%` : "–" }, `<span class="sub">of times you made it</span>`)}
+        ${row("Hit on the way back", { v: t.recovN ? `${p(t.recovHit, t.recovN)}%` : "–" }, `<span class="sub">died ${t.recovHitDied} of ${t.recovHit}</span>`)}
+        ${row("Deaths", { v: `${deaths}` }, `<span class="sub">${t.deathRecovery} recovering · ${t.deathLaunched} straight off the hit · ${t.deathOnstage} onstage</span>`)}</div>
+      <div><div class="eyebrow">Your edgeguards</div>
+        ${row("Took the stock", { v: eg == null ? "–" : `${eg}%`, cls: tn(eg, egAll) }, `<span class="sub">${t.edgeKills} of ${t.edgeN} times they were offstage</span>${cmp(eg, egAll)}`)}
+        ${row("When you went out", { v: outs == null ? "–" : `${outs}%` }, `<span class="sub">${t.edgeWentKills} of ${t.edgeWent}</span>`)}
+        ${row("When you stayed in", { v: stay == null ? "–" : `${stay}%` }, `<span class="sub">${t.edgeKills - t.edgeWentKills} of ${t.edgeN - t.edgeWent}</span>`)}</div>
+    </div>${tips.length ? `<ul class="tips mine" style="margin-top:12px">${tips.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</section>`;
+}
 function renderMatchups() {
   if (ui.muMode === "players") return renderPlayers();
   const by = {}; for (const g of games) (by[g.oppChar] ||= []).push(g);
@@ -1356,6 +1393,7 @@ function renderMatchups() {
         ${list.length ? `<div class="grid2">
           <section class="card"><div class="card-head"><h2>How you lose stocks</h2><span class="sub">${deaths} deaths</span></div><div style="margin-top:10px">${bars(killedBy, deaths, "var(--red)")}</div></section>
           <section class="card"><div class="card-head"><h2>How you take stocks</h2><span class="sub">${kills} kills</span></div><div style="margin-top:10px">${bars(killsWith, kills, "var(--teal)")}</div></section></div>` : ""}
+        ${recoveryCard(c, list)}
         ${muCard(c, false)}
         ${hls.length ? `<section class="card"><div class="card-head"><h2>Your best plays vs ${esc(c)}</h2></div><div class="wlist">${hls.map((h) => `
           <button class="wrow" data-hl="${esc(h.g.id)}|${h.frame}"><span class="tag good">${esc(hlTag(h))}</span><span style="min-width:0;flex:1"><b>${esc(h.title)}</b><span class="sub">${day(h.g.startedAt)} · ${esc(h.g.stage)} · ${esc(h.detail)}</span></span><span class="sub">Watch →</span></button>`).join("")}</div></section>` : ""}
@@ -1485,7 +1523,7 @@ function renderProgress() {
 // Settings: tabs on the left + search; each card is tagged with the tab it belongs to
 const SET_TABS = [["general", "General"], ["aids", "Aids"], ["replays", "Replays & clips"], ["goals", "Goals"], ["rivals", "Rivals 2"], ["help", "Help"]];
 const SET_OF = { "Help &amp; feedback": "help", You: "general", App: "general", Updates: "general", Aids: "aids", Replays: "replays", "Move games to another PC": "replays", Clips: "replays", Targets: "goals",
-  "Rivals of Aether II": "rivals", "OBS (Rivals 2 clips)": "rivals" };
+  "Rivals of Aether II": "rivals", "Rivals character icons": "rivals", "OBS (Rivals 2 clips)": "rivals" };
 function settingsShell(html) {
   const body = html.replace(/^<div class="page"><h1[^>]*>Settings<\/h1>/, "").replace(/<\/div>$/, "");
   const tagged = body.replace(/<section class="card([^"]*)">([\s\S]*?)<h2([^>]*)>([^<]+)<\/h2>/g, (m, cls, pre, h2a, title) =>
@@ -1511,6 +1549,8 @@ function applySettingsView(el) {
   const none = $(".setnone", el); if (none) none.hidden = !q || any;
   $$("[data-settab]", el).forEach((b) => b.classList.toggle("dim", !!q));
 }
+// every Rivals character: the base cast plus any (Workshop) character that shows up in your games
+function r2IconChars() { const seen = new Set(Object.keys(R2COL)); for (const g of r2?.games || []) for (const c of [g.me, g.opp]) if (c?.name) seen.add(c.name); return [...seen]; }
 function renderSettings() { return infoize(settingsShell(renderSettingsInner())); }
 // Settings explanations live behind a small ⓘ next to each setting's name (hover, focus or click to read), so the page
 // shows just the controls. Status lines (anything with an id, like "Checking…") stay visible.
@@ -1583,6 +1623,7 @@ function renderSettingsInner() {
         <span class="k">Voice</span><div>${sw("scout.voice", "Read the record and top read out loud", !!cfg.scout?.voice)}</div>
         <span class="k aid-group">General</span><div class="h">Any aid can use your own sound file instead of the built-in tone, for example sounds you've extracted from your own copy of Melee with a tool like MeleeSsm.</div>
         <label class="k" for="vol">Volume</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="vol" type="range" min="0" max="2" step="0.05" data-set="cueVolume" value="${cfg.cueVolume}"><b class="volpct">${Math.round((cfg.cueVolume ?? 1) * 100)}%</b>
+          <button class="btn" data-playall>▶ Play all aid sounds</button><span class="sub" id="playallNow" aria-live="polite"></span>
           <div class="h" style="flex-basis:100%">Above 100% makes the aids louder than the game. Tip: turning Melee's music down in Dolphin (or in Melee's sound options) helps the most.</div></div>
         <span class="k">Voice</span><div>${sw("voice", "Say “Coach connected” when the game is found", cfg.voice)}</div>
       </div></section>
@@ -1611,6 +1652,9 @@ function renderSettingsInner() {
       <span class="k">Game data</span><div>${r2 ? (r2.available ? `<span class="good">● Found</span> <span class="sub">· tag ${esc(r2.tag || "–")} · ${r2.games.length} games</span>` : `<span class="bad">● Not found</span> <span class="sub">· looked in ${esc(r2.root)}</span>`) : '<span class="sub">Switch to Rivals 2 at the top to load it.</span>'}</div>
       <span class="k">Characters you play</span><div class="sub">${r2?.myChars?.length ? r2.myChars.slice(0, 6).map((k) => esc(r2charName(k).name)).join(", ") : "–"}<div class="h">Used to tell which player is you in each replay. Comes from your playtime per character.</div></div>
     </div></section>
+    <section class="card"><h2>Rivals character icons</h2><div class="sub" style="margin:4px 0 12px">Rivals keeps its art packed inside the game, so pick an image for each character yourself (a screenshot, fan art, anything). It's cropped to a square from the top and shown everywhere in the Rivals pages.</div>
+      <div class="r2icons">${r2IconChars().map((n) => `<div class="r2icon"><button class="r2iconpick" data-r2icon="${esc(n)}" aria-label="Choose an icon for ${esc(n)}">${r2chip({ name: n }, 48)}<span>${esc(n)}</span></button>
+        ${R2ICONS[n] ? `<button class="r2iconclear" data-r2iconclear="${esc(n)}" aria-label="Remove the icon for ${esc(n)}" data-tip="Remove">✕</button>` : ""}</div>`).join("")}</div></section>
     <section class="card"><h2>Updates</h2><div class="set" style="margin-top:14px">
       <label class="k" for="urepo">GitHub repository</label><div><input id="urepo" type="text" data-set="updateRepo" value="${esc(cfg.updateRepo || "")}" placeholder="owner/melee-coach" style="width:260px">
         <div class="h">Melee Coach checks this repository's releases every few hours and installs app updates by itself (you'll still see the restart pop-up). Leave empty to turn it off.</div></div>
@@ -1727,7 +1771,7 @@ function bind(el) {
   $$("[data-focusvoice]", el).forEach((c) => c.onchange = async () => { cfg = await api.setConfig({ focusVoice: c.checked }); render(); });
   $$("[data-mumode]", el).forEach((b) => b.onclick = () => { ui.muMode = b.dataset.mumode; ui._swap = true; render(); });
   $$("[data-player]", el).forEach((b) => b.onclick = () => { ui.player = b.dataset.player; ui._swap = true; render(); });
-  $$("[data-pnote]", el).forEach((t) => { let tm = null; t.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { cfg = await api.setConfig({ playerNotes: { ...(cfg.playerNotes || {}), [t.dataset.pnote]: t.value } }); }, 600); }; });
+  bindNotes(el);
   $$("[data-recapreview]", el).forEach((b) => b.onclick = () => { ui.opp = null; const s = sessions(games).find((x) => x.games.some((g) => Date.parse(g.startedAt) >= Date.parse(b.dataset.recapreview))); go("review", { session: s?.start, rGame: null, rEvent: null }); });
   $$("[data-aid]", el).forEach((i) => { const ev = i.type === "range" ? "oninput" : "onchange"; i[ev] = async () => { const k = i.dataset.aid; const v = i.type === "range" ? +i.value : i.value;
     if (i.type === "range") { const b = i.parentElement.querySelector("b"); if (b) b.textContent = `${v} ms earlier`; }
@@ -1820,10 +1864,27 @@ function bind(el) {
   if (view === "home" && cfg.game !== "rivals") loadHeroArt();
   $$("[data-hlgo]", el).forEach((b) => b.onclick = () => { const [gid, f] = b.dataset.hlgo.split("|"); const sess = sessions(games).find((x) => x.games.some((y) => y.id === gid));
     go("review", { session: sess?.start, rGame: gid, rEvent: `good|${f}` }); });
-  if (view === "review" && cfg.game !== "rivals") { loadMatch(); markRecorded(); if (!ui._rScrolled) $(".rv-layout .grow.sel", el)?.scrollIntoView({ block: "center" }); ui._rScrolled = false; }
+  if (view === "review" && cfg.game !== "rivals") { loadMatch(); markRecorded(); if (!ui._rScrolled) $(".rv-layout .grow.sel", el)?.scrollIntoView({ block: "nearest" }); ui._rScrolled = false; }
   if (view === "settings") renderClipCheck();
   $$("[data-act=addfolder]", el).forEach((b) => b.onclick = async () => { const f = await api.pickFolder(); if (f) { cfg = await api.setConfig({ importFolders: [...cfg.importFolders, f] }); render(); api.import({ folders: [f], sinceDays: 0 }); } });
   $$("[data-rmfolder]", el).forEach((b) => b.onclick = async () => { const l = [...cfg.importFolders]; l.splice(+b.dataset.rmfolder, 1); cfg = await api.setConfig({ importFolders: l }); render(); });
+  // play every aid sound in turn (with its own sound file if you picked one), highlighting each row as it plays,
+  // so you can balance them against Melee's audio; click again to stop
+  $$("[data-r2icon]", el).forEach((b) => b.onclick = async () => { const r = await api.pickR2Icon(b.dataset.r2icon); if (r?.error) return alertBar?.(r.error); if (r) { R2ICONS = r; render(); } });
+  $$("[data-r2iconclear]", el).forEach((b) => b.onclick = async () => { R2ICONS = (await api.clearR2Icon(b.dataset.r2iconclear)) || {}; render(); });
+  $$("[data-playall]", el).forEach((b) => b.onclick = async () => {
+    if (ui._playAll) { ui._playAll = false; return; }
+    ui._playAll = true; b.textContent = "■ Stop";
+    const list = $$("[data-test]", el).map((t) => ({ t, key: t.dataset.test, name: (t.closest("div")?.previousElementSibling?.childNodes[0]?.textContent || t.dataset.test).trim() }))
+      .filter((x, n, a) => a.findIndex((y) => y.key === x.key) === n);
+    for (const x of list) {
+      if (!ui._playAll || !b.isConnected) break;
+      const row = x.t.closest("div"); row?.classList.add("playing"); const now = $("#playallNow"); if (now) now.textContent = x.name;
+      const k = SOUND_KEY[x.key]; if (k && (cfg.aidSounds || {})[k]) await loadCustomSound(k);
+      playCue(x.key); await new Promise((r) => setTimeout(r, 900)); row?.classList.remove("playing");
+    }
+    ui._playAll = false; if (b.isConnected) b.textContent = "▶ Play all aid sounds"; const now = $("#playallNow"); if (now) now.textContent = "";
+  });
   $$("[data-test]", el).forEach((b) => b.onclick = async () => { const k = SOUND_KEY[b.dataset.test]; if (k && (cfg.aidSounds || {})[k]) await loadCustomSound(k); playCue(b.dataset.test); });
   $$("[data-target]", el).forEach((i) => i.onchange = async () => { cfg = await api.setConfig({ targets: { [i.dataset.target]: +i.value } }); });
   $$("[data-set]", el).forEach((i) => {
@@ -1933,6 +1994,17 @@ $("#updRestart").onclick = () => api.restartApp();
 $("#updLater").onclick = () => { $("#updToast").hidden = true; };
 $("#updClose").onclick = () => { $("#updToast").hidden = true; };
 // ---------------------------------------------------------------- opponent scouting at game start
+// ---- opponent notes: one note per connect code, editable from the scouting pop-up, the game drawer and Matchups → Players
+const noteBox = (code, name) => `<div class="pnotebox"><label class="eyebrow" for="pn-${esc(code)}">Your notes on ${esc(name || code)}</label>
+  <textarea id="pn-${esc(code)}" class="oppnote" data-pnote="${esc(code)}" rows="2" placeholder="e.g. rolls in a lot, ledgedashes every time, shields after landing">${esc((cfg.playerNotes || {})[code] || "")}</textarea>
+  <span class="pnsaved sub" aria-live="polite"></span></div>`;
+function bindNotes(root) {
+  $$("[data-pnote]", root).forEach((t) => { if (t._nb) return; t._nb = true; let tm = null; // a property, so soft redraws can't strip it
+    t.addEventListener("input", () => { clearTimeout(tm); const tag = t.parentElement?.querySelector(".pnsaved"); if (tag) tag.textContent = "";
+      tm = setTimeout(async () => { cfg = await api.setConfig({ playerNotes: { ...(cfg.playerNotes || {}), [t.dataset.pnote]: t.value } });
+        $$(`[data-pnote="${CSS.escape(t.dataset.pnote)}"]`).forEach((o) => { if (o !== t && o !== document.activeElement) o.value = t.value; });
+        if (tag) { tag.textContent = "Saved"; setTimeout(() => (tag.textContent = ""), 1500); } }, 500); }); });
+}
 function scoutFor(meta) {
   if (!meta || meta.vsCpu || !meta.oppCode) return null;
   const l = games.filter((g) => g.oppCode === meta.oppCode); if (!l.length) return { first: true, meta };
@@ -1946,20 +2018,20 @@ function showScout(sc) {
   const m = sc.meta, name = m.oppName || m.oppCode;
   const el = document.createElement("aside"); el.id = "scout"; el.className = "scout"; el.setAttribute("aria-live", "polite");
   el.innerHTML = sc.first ? `<div class="card-head">${chip(m.oppChar, 30, m.oppColor)}<div><div class="eyebrow">Scouting</div><b>First game vs ${esc(name)}</b></div><button class="toast-x end" aria-label="Close">×</button></div>
-      <div class="sub" style="margin-top:6px">${esc(m.oppCode)} · ${esc(m.oppChar)}. Melee Coach starts learning their habits this game.</div>`
+      <div class="sub" style="margin-top:6px">${esc(m.oppCode)} · ${esc(m.oppChar)}. Melee Coach starts learning their habits this game.</div>${noteBox(m.oppCode, name)}`
     : `<div class="card-head">${chip(m.oppChar, 30, m.oppColor)}<div style="min-width:0"><div class="eyebrow">Scouting · ${sc.n} game${sc.n === 1 ? "" : "s"} before</div><b>vs ${esc(name)}</b> <span class="sub">${esc(m.oppCode)}</span></div><button class="toast-x end" aria-label="Close">×</button></div>
       <div class="scout-rec"><div><b style="color:${sc.r.w >= sc.r.l ? "var(--teal)" : "var(--red)"}">${sc.r.w}–${sc.r.l}</b><span class="sub">overall</span></div>
         ${sc.rc.w + sc.rc.l && sc.rc.w + sc.rc.l !== sc.r.w + sc.r.l ? `<div><b>${sc.rc.w}–${sc.rc.l}</b><span class="sub">vs their ${esc(m.oppChar)}</span></div>` : ""}<div><b>${esc(day(sc.last))}</b><span class="sub">last played</span></div></div>
       ${sc.reads.length ? `<ul class="tips mine">${sc.reads.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="sub" style="margin-top:8px">Not enough games for reads yet.</div>`}
-      ${sc.note ? `<div class="scout-note"><span class="eyebrow">Your notes</span>${esc(sc.note)}</div>` : ""}`;
-  $(".toast-x", el).onclick = () => el.remove(); document.body.appendChild(el);
+      ${noteBox(m.oppCode, name)}`;
+  $(".toast-x", el).onclick = () => el.remove(); document.body.appendChild(el); bindNotes(el);
 }
 function scoutNotify(sc) {
   if (!sc || sc.first) return;
   try { new Notification(`vs ${sc.meta.oppName || sc.meta.oppCode} · ${sc.r.w}–${sc.r.l}`, { body: [sc.reads[0], sc.note && `Notes: ${sc.note}`].filter(Boolean).join("\n") || `${sc.n} games before`, silent: true }); } catch {}
 }
 api.on("gameStart", (meta) => {
-  if (cfg.game !== "rivals") { const sc0 = scoutFor(meta); pushMini({ scout: sc0 ? (sc0.first ? { first: true, name: meta.oppName || meta.oppCode } : { name: meta.oppName || meta.oppCode, w: sc0.r.w, l: sc0.r.l, read: sc0.reads[0] || "" }) : null }); }
+  if (cfg.game !== "rivals") { const sc0 = scoutFor(meta); pushMini({ scout: sc0 ? (sc0.first ? { first: true, name: meta.oppName || meta.oppCode, note: (cfg.playerNotes || {})[meta.oppCode] || "" } : { name: meta.oppName || meta.oppCode, w: sc0.r.w, l: sc0.r.l, read: sc0.reads[0] || "", note: sc0.note || "" }) : null }); }
   if (cfg.game !== "rivals" && cfg.scout?.on !== false) { const sc = scoutFor(meta); showScout(sc);
     if (cfg.scout?.notify !== false) scoutNotify(sc);
     if (cfg.scout?.voice && sc && !sc.first) setTimeout(() => say(`${sc.r.w} and ${sc.r.l} against them.${sc.reads[0] ? " " + sc.reads[0].split(".")[0] + "." : ""}`), 2500); }
@@ -2075,7 +2147,7 @@ function showWelcome() {
   $$("[data-wgame]", m).forEach((b) => b.onclick = async () => { const g = b.dataset.wgame; cfg = await api.setConfig({ onboarded: true, game: g });
     if (g === "rivals" && !r2) r2 = await api.r2Data(); m.remove(); applyGame(); view = "home"; $$(".rail button").forEach((x) => x.classList.toggle("on", x.dataset.view === view)); render(); });
 }
-(async () => { cfg = await api.config(); preloadSounds(); try { ICONS = (await api.stockIcons()) || {}; } catch {} api.clipCheck().then((c) => { ui.clipOk = !!c?.ok; if (view === "home") render(); }).catch(() => {}); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render();
+(async () => { cfg = await api.config(); preloadSounds(); try { ICONS = (await api.stockIcons()) || {}; } catch {} try { R2ICONS = (await api.r2Icons()) || {}; } catch {} api.clipCheck().then((c) => { ui.clipOk = !!c?.ok; if (view === "home") render(); }).catch(() => {}); status = await api.status(); if (cfg.game === "rivals") r2 = await api.r2Data(); await refresh(); if (await ensureFocus()) render();
   Intro.finish({ first: !cfg.onboarded }); })();
 // failsafe: never leave the intro covering the app if something above went wrong
 setTimeout(() => { const i = $("#intro"); if (i && !i.classList.contains("guide")) { i.remove(); document.body.classList.remove("intro-on"); document.body.classList.add("intro-done"); } }, 15000);

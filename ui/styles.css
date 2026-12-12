@@ -1164,3 +1164,24 @@ li.ok .iwic { animation: iwPop .35s cubic-bezier(.3,1.5,.5,1) both; } @keyframes
 .ctrlrow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; } .ctrlrow b { font-variant-numeric: tabular-nums; }
 .ctrlrow b.good { color: var(--teal); } .ctrlrow b.mid { color: var(--yellow); } .ctrlrow b.bad { color: var(--red); }
 .ctrlmiss { font-weight: 600; font-size: 12.5px; }
+.set > div.playing { border-radius: 8px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc, var(--teal)) 60%, transparent); background: color-mix(in srgb, var(--acc, var(--teal)) 10%, transparent); transition: box-shadow .15s, background .15s; } #playallNow { min-width: 120px; }
+/* Rivals character icons */
+.r2icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.r2icon { position: relative; }
+.r2iconpick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+.r2iconpick:hover { background: rgba(255,255,255,.07); border-color: var(--acc, var(--teal)); transform: translateY(-1px); }
+.r2iconpick span:last-child { text-align: center; line-height: 1.2; }
+.r2iconclear { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: #0b0f24; color: var(--muted); font-size: 10px; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.r2iconclear:hover { color: var(--red); border-color: var(--red); }
+.chip.r2ico img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; filter: none; }
+/* opponent notes */
+.pnotebox { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; position: relative; }
+.oppnote { width: 100%; resize: vertical; min-height: 52px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: 13px; line-height: 1.4; }
+.oppnote:focus { outline: none; border-color: var(--acc, var(--teal)); background: rgba(255,255,255,.06); }
+.pnsaved { position: absolute; top: 0; right: 2px; font-size: 11.5px; color: var(--teal); }
+.scout .pnotebox { margin-top: 10px; }
+/* recovery & edgeguards */
+.rcgrid { margin-top: 10px; gap: 22px; } .rcgrid > div { display: flex; flex-direction: column; gap: 8px; }
+.rcrow { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 12px; font-size: 13.5px; }
+.rcrow b { font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; } .rcrow b.good { color: var(--teal); } .rcrow b.mid { color: var(--yellow); } .rcrow b.bad { color: var(--red); }
+.rcrow .sub { grid-column: 1 / -1; font-size: 12px; margin-top: -2px; } .rcrow .sub + .sub { margin-top: -4px; }

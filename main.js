@@ -391,7 +391,7 @@ ipcMain.handle("justUpdated", () => {
 // ---------------------------------------------------------------- re-analysis
 // Games analysed by an older version are re-read from their replay in the background
 // (v2 records every move in each combo, which the highlights and Matchups page use).
-const ANALYSIS_V = 4; // v3: opponent habits · v4: your in-game name and costume
+const ANALYSIS_V = 5; // v3: opponent habits · v4: your in-game name and costume · v5: recoveries and edgeguards
 async function upgradeOldGames() {
   const old = store.list().filter((g) => g.file && (g.v || 1) < ANALYSIS_V && fs.existsSync(g.file)).map((g) => g.file);
   if (!old.length) return;
@@ -522,6 +522,20 @@ ipcMain.handle("pickArt", async (_e, char) => {
   if (r.canceled || !r.filePaths[0]) return null;
   cfg = { ...cfg, artCustom: { ...(cfg.artCustom || {}), [char]: r.filePaths[0] } }; saveConfig(); return cfg;
 });
+// Rivals 2 character icons: you pick an image per character; we keep a small square copy (cropped from the top,
+// where faces usually are) in its own file so every page can draw it without loading the original.
+const R2ICONS = () => path.join(USER, "r2-icons.json");
+const readR2Icons = () => { try { return JSON.parse(fs.readFileSync(R2ICONS(), "utf8")); } catch { return {}; } };
+ipcMain.handle("r2Icons", () => readR2Icons());
+ipcMain.handle("pickR2Icon", async (_e, name) => {
+  const r = await dialog.showOpenDialog(win, { title: `Choose an icon for ${name}`, properties: ["openFile"], filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const img = nativeImage.createFromPath(r.filePaths[0]); if (img.isEmpty()) return { error: "That image couldn't be opened." };
+  const { width: w, height: h } = img.getSize(), side = Math.min(w, h);
+  const sq = img.crop({ x: Math.round((w - side) / 2), y: h > w ? 0 : Math.round((h - side) / 2), width: side, height: side }).resize({ width: 96, height: 96, quality: "best" });
+  const icons = { ...readR2Icons(), [name]: sq.toDataURL() }; fs.writeFileSync(R2ICONS(), JSON.stringify(icons)); return icons;
+});
+ipcMain.handle("clearR2Icon", (_e, name) => { const icons = readR2Icons(); delete icons[name]; fs.writeFileSync(R2ICONS(), JSON.stringify(icons)); return icons; });
 ipcMain.handle("clearArt", (_e, char) => { const a = { ...(cfg.artCustom || {}) }; delete a[char]; cfg = { ...cfg, artCustom: a }; saveConfig(); return cfg; });
 ipcMain.handle("checkUpdate", () => checkGithubUpdate(true));
 ipcMain.handle("openExternal", (_e, url) => { if (/^https:\/\/github\.com\//.test(url)) shell.openExternal(url); });

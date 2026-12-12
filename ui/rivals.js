@@ -5,7 +5,11 @@ const R2COL = { Zetterburn: "#e8643a", Forsburn: "#8a8f6a", Etalus: "#9fd3f0", O
   Galvan: "#6fb7d8", Clairen: "#d6556e", Wrastor: "#7ec7e8", Kragg: "#a8865a", Ranno: "#5fc28a", Orcane: "#5b8def", Maypul: "#6cc26a",
   Absa: "#b9a7e8", Fleet: "#f2c76a", "Captain Falcon": "#e85d3a", Fox: "#d8a24a", Marth: "#6c74d9", Sheik: "#8aa6c8", Ganondorf: "#8a6aa8",
   Wolf: "#9aa0b4", "Zero Suit Samus": "#5ea0e8" };
-const r2chip = (c, size = 30) => `<span class="chip" style="width:${size}px;height:${size}px;background:${R2COL[c?.name] || "#8b8d96"}">${esc(initials(c?.name || "?"))}</span>`;
+// character icon: the image you picked for that character (Settings → Rivals 2), otherwise a colored letter badge
+let R2ICONS = {};
+const r2chip = (c, size = 30) => { const src = R2ICONS[c?.name];
+  return src ? `<span class="chip ico r2ico" style="width:${size}px;height:${size}px" title="${esc(c?.name || "")}"><img src="${src}" alt="${esc(c?.name || "")}" draggable="false"></span>`
+    : `<span class="chip" style="width:${size}px;height:${size}px;background:${R2COL[c?.name] || "#8b8d96"}">${esc(initials(c?.name || "?"))}</span>`; };
 const r2name = (c) => `${esc(c?.name || "?")}${c?.mod ? ' <span class="wsb" title="Steam Workshop character">WS</span>' : ""}`;
 const secs = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 const r2sum = (x) => (x ? (x.ONLINE || 0) + (x.LOCAL || 0) : 0);

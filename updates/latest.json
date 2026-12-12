@@ -1,8 +1,12 @@
 {
-  "version": "0.30.2",
+  "version": "0.31.0",
   "notes": [
-    "Updates show up right away: the app now reads the newest version straight from the latest commit, instead of a copy GitHub caches for about 5 minutes"
+    "Recovery & edgeguards on every matchup page: how often you make it back after being knocked offstage, how your stocks are lost (recovering, straight off the hit, onstage), and how often you take the stock when they are offstage, going out vs staying in. Your older games are re-analysed in the background to fill these in",
+    "Opponent notes: write a note on someone right in the scouting pop-up when a game starts, or in the game drawer. It shows next time you play them, in the pop-up and the compact view",
+    "Rivals character icons (Settings → Rivals 2): pick an image for each character, used everywhere in the Rivals pages",
+    "Play all aid sounds (Settings → Aids, next to Volume): hear every aid in turn to balance them against Melee",
+    "Review: switching matches no longer redraws the page or moves the list, and the video player stays put while you stay on a match"
   ],
-  "file": "updates/app-0.30.2.mcupd",
+  "file": "updates/app-0.31.0.mcupd",
   "installer": false
 }
