@@ -1,10 +1,12 @@
 {
-  "version": "0.33.0",
+  "version": "0.33.1",
   "notes": [
-    "Practice today on Home: 2–3 drills picked from your recent matches (like your worst aerial's L-cancels, missed techs, Gentlemen or ledge habits), each with how to practice it",
-    "Start a drill and Melee Coach turns on Practice mode and that drill's aids for your offline games, tracks it live (also in the compact view), and when you finish shows before → after and puts your settings back",
-    "Finished drills are listed in Progress → Practice log. Rivals 2 gets drills too, from parries, grabs, self-destructs and damage per KO"
+    "Cleaner Home: Practice today now sits right under the header, and This week's focus is its first drill (no separate card)",
+    "Session recap replaces the Last session and Moments to review cards: your numbers vs last time, punished mistakes and best plays in one place. The Training card moved to Progress",
+    "Every stat has one name everywhere (like Same ledge option, Gentlemen, Openings per kill), and charts say when lower is better",
+    "Progress: pick the stat to chart from one grouped list in the chart's header instead of a row of 9 buttons. Tighter Practice log",
+    "No picture of your main yet? The hero shows a small Add a picture tile instead of a big empty portrait (Melee and Rivals 2)"
   ],
-  "file": "updates/app-0.33.0.mcupd",
+  "file": "updates/app-0.33.1.mcupd",
   "installer": false
 }

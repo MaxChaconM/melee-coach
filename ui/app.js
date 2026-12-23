@@ -32,7 +32,7 @@ const sevTag = (m) => (m.severity >= 3 ? "red" : m.severity === 2 ? "yellow" : "
 // ------------------------------------------------------------------ metrics
 // Aggregated over game summaries (s.totals), or over raw stocks/conversions for one game.
 const METRICS = [
-  { key: "lc", name: "L-cancel rate", unit: "%", good: "up", get: (t) => pct(t.lcOk, t.lcTotal), min: (t) => t.lcTotal >= 3,
+  { key: "lc", name: "L-cancels", unit: "%", good: "up", get: (t) => pct(t.lcOk, t.lcTotal), min: (t) => t.lcTotal >= 3,
     why: "Missed L-cancels double your landing lag — that's what gets you grabbed and punished on shield.",
     drill: "Lab: bair onto Battlefield's side platform and aim for 5 L-cancels in a row." },
   { key: "tech", name: "Missed techs", unit: "%", good: "down", get: (t) => pct(t.missedTechs, t.techs), min: (t) => t.techs >= 3,
@@ -44,19 +44,19 @@ const METRICS = [
   { key: "dpo", name: "Damage per opening", unit: "%", good: "up", get: (t) => (t.openings ? Math.round(t.dmgOpen / t.openings) : null), min: (t) => t.openings >= 3,
     why: "How much each won interaction is worth. Short punishes leave stocks on the table.",
     drill: "Lab: nair → grab and uair strings on a CPU; extend each opening by one more hit." },
-  { key: "neutral", name: "Neutral win rate", unit: "%", good: "up", get: (t) => pct(t.openings, t.openings + t.oppOpenings), min: (t) => t.openings + t.oppOpenings >= 6,
+  { key: "neutral", name: "Neutral wins", unit: "%", good: "up", get: (t) => pct(t.openings, t.openings + t.oppOpenings), min: (t) => t.openings + t.oppOpenings >= 6,
     why: "Share of all openings in the game that were yours.",
     drill: "Unranked: play for first hit only — reset to center after every opening." },
-  { key: "gent", name: "Gentleman rate", unit: "%", good: "up", get: (t) => pct(t.gentlemen, t.jab3), min: (t) => t.jab3 >= 2,
+  { key: "gent", name: "Gentlemen", unit: "%", good: "up", get: (t) => pct(t.gentlemen, t.jab3), min: (t) => t.jab3 >= 2,
     why: "Jab strings that finished as a gentleman instead of turning into rapid jab.",
     drill: "Lab: 20 gentlemen in a row, slow third press, no mashing." },
-  { key: "knee", name: "Knee sweetspot rate", unit: "%", good: "up", get: (t) => pct(t.sweetKnees, t.knees), min: (t) => t.knees >= 2,
+  { key: "knee", name: "Knee sweetspots", unit: "%", good: "up", get: (t) => pct(t.sweetKnees, t.knees), min: (t) => t.knees >= 2,
     why: "Sweetspot knees kill; sourspots are 6% and leave you open.",
     drill: "Lab: knee a standing CPU and only count sweetspots (big hit, lightning sound)." },
-  { key: "ledge", name: "Ledge predictability", unit: "%", good: "down", get: (t) => maxShare(t.ledge), min: (t) => Object.values(t.ledge || {}).reduce((a, b) => a + b, 0) >= 3,
+  { key: "ledge", name: "Same ledge option", unit: "%", good: "down", get: (t) => maxShare(t.ledge), min: (t) => Object.values(t.ledge || {}).reduce((a, b) => a + b, 0) >= 3,
     why: "Share of your ledge options that were the same one. High = easy to read.",
     drill: "Lab: ledgedash 10 times in a row, then mix getup / jump / ledgedash." },
-  { key: "getup", name: "Getup predictability", unit: "%", good: "down", get: (t) => maxShare(t.getups), min: (t) => Object.values(t.getups || {}).reduce((a, b) => a + b, 0) >= 3,
+  { key: "getup", name: "Same getup option", unit: "%", good: "down", get: (t) => maxShare(t.getups), min: (t) => Object.values(t.getups || {}).reduce((a, b) => a + b, 0) >= 3,
     why: "Share of your getups (after a missed tech) that were the same option.",
     drill: "Be honest with yourself: roll, stand and getup attack — never the same one twice." },
 ];
@@ -185,7 +185,7 @@ function applyGame() {
 // ---- soft redraws: when something changes on the page you're already on, update only what changed instead of
 // rebuilding the page. Scroll positions, images, videos, open menus and running animations stay put.
 const MORPH_KEEP = (n) => n.nodeType === 1 && (n.classList.contains("seg-ind") || n.classList.contains("splitter"));
-const MORPH_KEEP_CLASS = ["has-ind", "has-banner"];
+const MORPH_KEEP_CLASS = ["has-ind", "has-banner", "no-art"];
 function morph(from, html) { const t = document.createElement("template"); t.innerHTML = html; morphKids(from, t.content); }
 function morphKids(a, b) {
   const an = [...a.childNodes].filter((n) => !MORPH_KEEP(n)), bn = [...b.childNodes];
@@ -248,23 +248,21 @@ function render() {
 function recapCard() {
   const ss = sessions(realGames()); if (ss.length < 1) return "";
   const last = ss[ss.length - 1], prev = ss[ss.length - 2];
-  if (last.games.length < 3 || Date.now() - Date.parse(last.end) > 36 * 3600e3) return "";
-  const r = record(last.games), v = metricVals(aggSummaries(last.games)), pv = prev ? metricVals(aggSummaries(prev.games)) : {};
+  const fresh = Date.now() - Date.parse(last.end) < 36 * 3600e3;
+  const r = record(last.games), t = aggSummaries(last.games), v = metricVals(t), pv = prev ? metricVals(aggSummaries(prev.games)) : {};
   const keys = ["lc", "tech", "opk", "dpo", "neutral", "gent"];
-  // biggest leak: stat furthest below target this session
-  let leak = null; for (const m of METRICS) { const sf = shortfall(m, v[m.key]); if (sf != null && sf > 0 && (!leak || sf > leak.sf)) leak = { m, sf, v: v[m.key] }; }
+  const moments = last.games.flatMap((g) => g.moments || []).sort((a, b) => b.severity - a.severity || b.damage - a.damage).slice(0, 3);
   const hls = last.games.flatMap((g) => (g.highlights || []).map((h) => ({ ...h, g }))).sort((a, b) => b.score - a.score).slice(0, 3);
-  const f = cfg.focus, fm = f ? metric(f.key) : null;
-  return `<section class="card recap"><div class="card-head"><h2>Session recap</h2><span class="sub">${day(last.start)} · ${clock(last.start)}–${clock(last.end)} · ${last.games.length} games${prev ? ` · compared with ${day(prev.start)}` : ""}</span>
+  const lcNote = t.lcTotal >= 10 && t.lcEarly > t.lcLate * 2 ? `<span class="sub">Missed L-cancels lean early: press L closer to touching the ground.</span>` : "";
+  return `<section class="card recap"><div class="card-head"><h2>${fresh ? "Session recap" : "Last session"}</h2><span class="sub">${day(last.start)} · ${clock(last.start)}–${clock(last.end)} · ${last.games.length} game${last.games.length === 1 ? "" : "s"}${prev ? ` · compared with ${day(prev.start)}` : ""}</span>
       <button class="linkbtn end" data-recapreview="${esc(last.start)}">Review this session →</button></div>
     <div class="recapgrid">
       <div class="rc-rec"><span class="sub">Record</span><b><span class="good">${r.w}</span><span class="muted">–</span><span class="bad">${r.l}</span></b><span class="sub">${fmt(pct(r.w, r.w + r.l), "%")} wins</span></div>
       ${keys.map((k) => { const m = metric(k), a = v[k], b = pv[k]; const d = a == null || b == null ? null : +(a - b).toFixed(1); const good = d == null || d === 0 ? null : (m.good === "up") === d > 0;
         return `<div class="rc"><span class="sub">${m.name}</span><b class="${tone(m, a)}">${fmt(a, m.unit)}</b><span class="d ${good == null ? "" : good ? "up" : "down"}">${d == null ? (prev ? "–" : "first session") : d === 0 ? "same as last time" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}${m.unit} vs last`}</span></div>`; }).join("")}
-    </div>
+    </div>${lcNote ? `<div style="margin-top:8px">${lcNote}</div>` : ""}
     <div class="grid2" style="margin-top:14px">
-      <div><div class="eyebrow bad">BIGGEST LEAK</div>${leak ? `<p style="margin:6px 0 0;line-height:1.5"><b>${leak.m.name}: ${fmt(leak.v, leak.m.unit)}</b> <span class="sub">(target ${leak.m.good === "up" ? "≥" : "≤"} ${target(leak.m)}${leak.m.unit})</span><br><span class="sub">${esc(leak.m.drill || "")}</span></p>` : `<p class="sub">Everything at or above target. Nice session.</p>`}
-        ${f ? `<p class="sub" style="margin:10px 0 0">This week's focus: <b style="color:var(--text)">${fm.name}</b> ${fmt(v[f.key], fm.unit)} this session (started at ${fmt(f.baseline, fm.unit)}).</p>` : ""}</div>
+      <div><div class="eyebrow bad">PUNISHED MISTAKES</div>${moments.length ? `<div class="wlist" style="margin-top:4px">${moments.map((m) => `<button class="wrow" data-moment="${esc(m.gameId)}|${m.frame}|${m.type}"><span class="tag ${sevTag(m)}">${esc(m.tag.toUpperCase())}</span><span style="min-width:0;flex:1"><b>${esc(m.title)}</b><span class="sub">vs ${esc(m.opp)} · ${esc(m.stage)} · ${m.time}</span></span></button>`).join("")}</div>` : `<p class="sub">Nothing punished to review. Clean session.</p>`}</div>
       <div><div class="eyebrow good">BEST PLAYS</div>${hls.length ? `<div class="wlist" style="margin-top:4px">${hls.map((h) => `<button class="wrow" data-hl="${esc(h.g.id)}|${h.frame}"><span class="tag good">${esc(hlTag(h))}</span><span style="min-width:0;flex:1"><b>${esc(h.title)}</b><span class="sub">vs ${esc(h.g.oppChar)} · ${esc(h.detail)}</span></span></button>`).join("")}</div>` : `<p class="sub">No highlights this session.</p>`}</div>
     </div></section>`;
 }
@@ -290,7 +288,7 @@ function homeHero() {
         ${latest ? `<button class="hero-card" data-game="${esc(latest.id)}"><div class="eyebrow">Latest match</div>
           <div class="hl-row">${chip(latest.oppChar, 34, latest.oppColor)}<div style="min-width:0"><b>vs ${esc(latest.oppChar)}</b> <span class="res ${latest.result}">${latest.result === "win" ? "W" : latest.result === "loss" ? "L" : "–"}</span>
             <div class="sub">${esc(latest.stage)} · ${dur(latest.durationFrames || 0)} · ${when(latest.startedAt)}</div></div></div>
-          <div class="gmini"><span>L-cancels ${fmt(lv.lc, "%")}</span><span>Missed techs ${fmt(lv.tech, "%")}</span><span>Openings/kill ${fmt(lv.opk, "")}</span></div></button>` : ""}
+          <div class="gmini"><span>L-cancels ${fmt(lv.lc, "%")}</span><span>Missed techs ${fmt(lv.tech, "%")}</span><span>Openings per kill ${fmt(lv.opk, "")}</span></div></button>` : ""}
         <div class="hero-card hero-hl"><div class="card-head"><div class="eyebrow">Highlights</div><button class="linkbtn end" data-go="highlights">All →</button></div>
           ${hls.length ? hls.map((h) => `<button class="hl-row" data-hlgo="${esc(h.g.id)}|${h.frame}">${chip(h.g.oppChar, 26, h.g.oppColor)}<span style="min-width:0;flex:1"><b>${esc(h.title)}</b><span class="sub" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ${esc(h.g.oppChar)} · ${esc(h.detail || "")}</span></span></button>`).join("")
             : `<div class="sub" style="margin-top:6px">Your best plays show up here.</div>`}</div>
@@ -307,12 +305,13 @@ async function loadHeroArt(force) {
   const pick = async () => { const c = await api.pickArt(ch); if (c) { cfg = c; loadHeroArt(true); } };
   if (!r.found) {
     // no texture pack (or no portrait for this character in it): offer to use any image instead
+    box.closest(".hero")?.classList.add("no-art");
+    const tip = r.reason === "no-char" ? `No ${ch} portrait in ${r.pack}. Pick any image to show here.` : "No texture pack found. Install a pack like Melee HD or Animelee in Slippi, or pick any image.";
     box.innerHTML = `<div class="hero-ph">${esc(ch.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div>
-      <div class="hero-none"><b>${r.reason === "no-char" ? `No ${esc(ch)} portrait in ${esc(r.pack)}` : "No texture pack found"}</b>
-        <span>${r.reason === "no-char" ? "Pick any image to show here." : "Install a pack like Melee HD or Animelee in Slippi, or pick any image to show here."}</span>
-        <button class="btn" data-artpick>Choose image…</button></div>`;
+      <button class="hero-add" data-artpick title="${esc(tip)}"><span aria-hidden="true">＋</span>Add a picture of ${esc(ch)}</button>`;
     $("[data-artpick]", box).onclick = pick; return;
   }
+  box.closest(".hero")?.classList.remove("no-art");
   box.innerHTML = `<img src="${r.data}" alt="${esc(ch)}" class="${r.vanilla ? "px" : ""}"><span class="hero-pack">${esc(r.vanilla ? "Default art" : r.pack || "")}</span>
     <div class="hero-cost">${r.count > 1 ? `<button class="btn icon" data-cost="-1" aria-label="Previous costume">‹</button><span>${r.index + 1}/${r.count}</span><button class="btn icon" data-cost="1" aria-label="Next costume">›</button>` : ""}
       ${r.custom ? `<button class="btn icon" data-artclear aria-label="Go back to the texture pack" title="Go back to the texture pack">↺</button>` : `<button class="btn icon" data-artpick aria-label="Use my own image" title="Use my own image">🖼</button>`}</div>`;
@@ -342,76 +341,37 @@ function meleeSetup() {
     { ok: ui.clipOk !== false, label: "Clip recording", done: "Slippi playback found", why: "Needed to watch your mistakes and highlights as video.", action: "Fix", tab: "replays" },
   ];
 }
-function meleeNextStep(moments, last) {
-  if (moments.length) { const m = moments[0];
-    return { icon: "▶", title: `Review last session: ${moments.length} punished mistake${moments.length === 1 ? "" : "s"}`, why: `Start with the worst: ${m.title.toLowerCase()} vs ${m.opp}.`, action: "Start review", attr: `data-moment="${esc(m.gameId)}|${m.frame}|${m.type}"` }; }
-  if (cfg.focus) { const f = metric(cfg.focus.key); return { icon: "◎", title: `Practice this week's focus: ${f.name.toLowerCase()}`, why: f.drill || "Play a few games vs a CPU with the timing cues on.", action: "Open training plan", attr: `data-go="progress"` }; }
-  return { icon: "▶", title: "Play a session with Melee Coach open", why: "You'll get live dings and a review of what to fix after.", action: "Open Aids", attr: `data-gotab="aids"` };
-}
 function renderHome() {
   if (!games.length) return `<div class="page">${liveStrip()}<div class="card empty">
     <h2 style="color:var(--text);margin-bottom:6px">No games yet</h2>
     Play with the coach open, or add your replay folders in Settings — Melee Unlocked and Slippi replays are imported automatically.
     <div style="margin-top:16px"><button class="btn primary" data-go="settings">Open settings</button></div></div></div>`;
-  const ss = sessions(games); const last = ss[ss.length - 1]; const lg = last.games;
-  const complete = lg.filter((g) => g.complete !== false);
-  const t = aggSummaries(lg); const r = record(complete); const vals = metricVals(t);
-  const scored = METRICS.filter((m) => vals[m.key] !== null).map((m) => ({ m, v: vals[m.key], s: score(m, vals[m.key]) })).sort((a, b) => a.s - b.s);
-  const focus = scored[0];
-  const allT = aggSummaries(games.slice(0, 200)); const allVals = metricVals(allT);
-  const moments = lg.flatMap((g) => g.moments || []).sort((a, b) => b.severity - a.severity || b.damage - a.damage);
+  const ss = sessions(games); const last = ss[ss.length - 1];
+  const complete = last.games.filter((g) => g.complete !== false);
   const mu = {}; for (const g of complete) { const x = (mu[g.oppChar] ||= { w: 0, l: 0 }); if (g.result === "win") x.w++; else if (g.result === "loss") x.l++; }
   const muRows = Object.entries(mu).sort((a, b) => (b[1].w + b[1].l) - (a[1].w + a[1].l));
   const prog = ss.slice(-8).map((s) => ({ s, v: metricVals(aggSummaries(s.games))[ui.progMetric] }));
   const pm = metric(ui.progMetric);
-  const fv = focus?.v, fm = focus?.m;
-  const focusDetail = fm?.key === "lc"
-    ? `Misses: <b style="color:var(--yellow)">${t.lcEarly} early</b>, ${t.lcLate} late, ${t.lcNone} with no press.${t.lcEarly > t.lcLate * 2 ? " Press L closer to touching the ground, not as the aerial comes out." : ""}`
-    : fm?.why || "";
+  const practice = practiceCard("melee"), recap = recapCard();
+  // Next step only when the cards below don't already say what to do
+  const next = practice || recap ? null : { icon: "▶", title: "Play a session with Melee Coach open", why: "You'll get live dings, drills picked from your games and a recap after.", action: "Open Aids", attr: `data-gotab="aids"` };
   return `<div class="page">${liveStrip()}
     ${homeHero()}
     ${setupCard(meleeSetup(), "melee")}
-    ${cfg.practice ? "" : nextStepCard(meleeNextStep(moments, last))}
-    ${practiceCard("melee")}
-    ${recapCard()}
-
-    <div class="grid2">
-      <section class="card"><div class="card-head"><h2>Last session</h2>
-        <span class="sub">${day(last.start)} · ${clock(last.start)}–${clock(last.end)} · ${lg.length} game${lg.length > 1 ? "s" : ""}</span></div>
-        <div class="stats">
-          <div class="stat"><label>Record</label><b><span class="good">${r.w}</span><span class="muted"> – </span><span class="bad">${r.l}</span></b><span>${fmt(pct(r.w, r.w + r.l), "% wins")}</span></div>
-          <div class="stat" title="L-cancel rate"><label>L-cancels</label><b style="color:${toneColor[tone(metric("lc"), vals.lc)]}">${fmt(vals.lc, "%")}</b><span>${t.lcOk} of ${t.lcTotal}</span></div>
-          <div class="stat"><label>Missed techs</label><b style="color:${toneColor[tone(metric("tech"), vals.tech)]}">${fmt(vals.tech, "%")}</b><span>${t.missedTechs} of ${t.techs}</span></div>
-          <div class="stat" title="Openings per kill"><label>Per kill</label><b>${fmt(vals.opk)}</b><span>${t.openings} openings</span></div>
-        </div>
-        <div style="display:flex;gap:18px;margin-top:14px;color:#a3a5ad;font-size:13px;flex-wrap:wrap">
-          <span>Gentlemen <b style="color:var(--text)">${t.gentlemen}/${t.jab3}</b></span>
-          <span>Knee sweetspots <b style="color:var(--text)">${t.sweetKnees}/${t.knees}</b></span>
-          <span>Moments found <b style="color:var(--text)">${moments.length}</b></span></div>
-      </section>
-
-      ${cfg.focus ? focusCard(true) : ""}
-      ${trainingCard()}
-    </div>
-
-    <section class="card"><div class="card-head"><h2>Moments to review</h2><span class="sub">mistakes from last session that got punished</span>
-      <button class="linkbtn end" data-go="review">Open review →</button></div>
-      ${moments.length ? `<div class="grid3" style="margin-top:14px">${moments.slice(0, 3).map((m) => `
-        <button class="moment" data-moment="${esc(m.gameId)}|${m.frame}|${m.type}">
-          <span style="display:flex;justify-content:space-between;align-items:center"><span class="tag ${sevTag(m)}">${esc(m.tag.toUpperCase())}</span><span class="sub">${m.time}</span></span>
-          <span class="t">${esc(m.title)}</span><p>${esc(m.detail)}</p><span class="sub">vs ${esc(m.opp)} · ${esc(m.stage)}</span></button>`).join("")}</div>`
-        : '<div class="sub" style="margin-top:12px">Nothing punished to review — clean session.</div>'}
-    </section>
+    ${nextStepCard(next)}
+    ${practice}
+    ${recap}
     <div class="grid2">
       <section class="card"><div class="card-head"><h2>Progress</h2><span class="sub">by session</span>
-        <div class="seg end">${["lc", "tech", "opk"].map((k) => `<button class="${ui.progMetric === k ? "on" : ""}" data-prog="${k}">${{ lc: "L-cancel", tech: "Techs", opk: "Openings/kill" }[k]}</button>`).join("")}</div></div>
+        <div class="seg end">${["lc", "tech", "opk"].map((k) => `<button class="${ui.progMetric === k ? "on" : ""}" data-prog="${k}">${metric(k).name}</button>`).join("")}</div></div>
         <div id="progChart" data-compact="1">${progressBars(prog, pm, true)}</div>
       </section>
-      <section class="card"><div class="card-head"><h2>Matchups</h2><span class="sub">last session</span></div>
+      <section class="card"><div class="card-head"><h2>Matchups</h2><span class="sub">last session</span><button class="linkbtn end" data-go="matchups">All →</button></div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">
         ${muRows.slice(0, 5).map(([c, x]) => { const p = pct(x.w, x.w + x.l) ?? 0; const col = p >= 60 ? "var(--teal)" : p >= 40 ? "var(--yellow)" : "var(--red)";
           return `<div class="mu">${chip(c, 28)}<span>${esc(c)}</span><b style="color:${col}">${x.w} – ${x.l}</b><div class="meter"><div style="width:${p}%;background:${col}"></div></div></div>`; }).join("")}
         ${muRows.length > 5 ? `<div class="sub" style="margin-top:4px">+ ${muRows.slice(5).map(([c, x]) => `${esc(c)} ${x.w}–${x.l}`).join(" · ")}</div>` : ""}
+        ${muRows.length ? "" : `<div class="sub">No finished games last session.</div>`}
         </div></section>
     </div>
 
@@ -1451,7 +1411,7 @@ function controllerCard() {
     return { n, l, html: `<div class="ctrlcol"><div class="ctrlname"><b>${esc(n)}</b><span class="sub">${per ? `since ${shortDate(per.from)}` : "before you switched"} · ${l.length} game${l.length === 1 ? "" : "s"}</span></div>
       <div class="ctrlrow"><span>L-cancel</span>${cell("lc")}</div>
       <div class="ctrlrow"><span>Missed L-cancels</span>${miss ? `<b class="ctrlmiss">${early}% early · ${late}% late · ${100 - early - late}% no press</b>` : `<span class="sub">–</span>`}</div>
-      <div class="ctrlrow"><span>Missed techs</span>${cell("tech")}</div><div class="ctrlrow"><span>Gentleman rate</span>${cell("gent")}</div>
+      <div class="ctrlrow"><span>Missed techs</span>${cell("tech")}</div><div class="ctrlrow"><span>Gentlemen</span>${cell("gent")}</div>
       <div class="ctrlrow"><span>Neutral</span>${cell("neutral")}</div></div>` }; };
   const cols = names.map(col), withData = cols.filter((c) => c.l.length);
   const note = withData.length < 2 ? `<div class="sub" style="margin-top:10px">${withData.length ? `All your tracked games so far are on ${esc(withData[0].n)}. Play some on another controller and the numbers line up side by side.` : "No games yet."}</div>` : "";
@@ -1500,6 +1460,7 @@ function focusCard(compact) {
   </section>`;
 }
 
+const PROG_GROUPS = [["Execution", ["lc", "tech", "gent", "knee"]], ["Neutral & punish", ["neutral", "opk", "dpo"]], ["Habits", ["ledge", "getup"]]];
 function renderProgress() {
   const ss = sessions(games);
   if (!ss.length) return `<div class="page"><div class="card empty">No games yet.</div></div>`;
@@ -1509,10 +1470,11 @@ function renderProgress() {
   return `<div class="page">${liveStrip()}
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h1 style="margin:0;font-size:22px">Training & progress</h1>
       <span class="sub">${games.length} games · ${ss.length} sessions</span>
-      <div class="seg" style="margin-left:auto;flex-wrap:wrap">${METRICS.map((x) => `<button class="${x.key === m.key ? "on" : ""}" data-prog="${x.key}">${x.name}</button>`).join("")}</div></div>
+</div>
     ${focusCard(false)}
     ${practiceLogCard(false)}
-    <section class="card"><div class="card-head"><h2 id="progTitle">${m.name}</h2><span class="sub">last ${chart.length} sessions</span></div><div id="progChart" data-n="24">${progressBars(chart, m)}</div></section>
+    ${trainingCard()}
+    <section class="card"><div class="card-head"><h2 id="progTitle">${m.name}</h2><span class="sub">${m.good === "down" ? "lower is better · " : ""}last ${chart.length} sessions</span><label class="oppsel end"><span class="sub">Stat</span><select data-progsel aria-label="Stat to chart">${PROG_GROUPS.map(([g, ks]) => `<optgroup label="${g}">${ks.map((k) => `<option value="${k}" ${k === m.key ? "selected" : ""}>${metric(k).name}</option>`).join("")}</optgroup>`).join("")}</select></label></div><div id="progChart" data-n="24">${progressBars(chart, m)}</div></section>
     ${controllerCard()}
     <section class="card"><h2>Sessions</h2><div class="tablewrap"><table style="margin-top:10px"><tr><th>Session</th><th>Games</th><th>Record</th>
       ${["lc", "tech", "opk", "dpo", "gent", "knee"].map((k) => `<th>${metric(k).name}</th>`).join("")}</tr>
@@ -1841,6 +1803,7 @@ function bind(el) {
   $$("[data-sess]", el).forEach((b) => b.onclick = () => { ui.session = b.dataset.sess; ui.rGame = null; ui.rEvent = null; const y = $(".snav", el)?.scrollTop; render(); const n = $(".snav"); if (n && y) n.scrollTop = y; });
   $$("[data-month]", el).forEach((d) => d.ontoggle = () => { (ui.openMonths ||= {})[d.dataset.month] = d.open; });
   // switching the metric only redraws the chart (Home and Progress), not the whole page
+  $$("[data-progsel]", el).forEach((s) => s.onchange = () => { ui.progMetric = s.value; render(); });
   $$("[data-prog]", el).forEach((b) => b.onclick = () => {
     ui.progMetric = b.dataset.prog; const box = $("#progChart", el); if (!box) return render();
     const m = metric(ui.progMetric), n = +(box.dataset.n || 8);

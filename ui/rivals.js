@@ -63,7 +63,7 @@ function renderR2Home() {
     : lastG?.clip ? { icon: "▶", title: `Watch your last game vs ${lastG.opp?.name || "–"}`, why: lastG.stats ? `${lastG.stats.kos} KO · ${lastG.stats.deaths} deaths · ${Math.round(lastG.stats.dmgDealt)}% dealt` : "", action: "Open review", attr: `data-go="review"` }
     : tracked < 3 ? { icon: "▶", title: "Play a few games with Melee Coach open", why: "That's how it tracks game-by-game results, highlights and your progress.", action: "See your games", attr: `data-go="games"` }
     : { icon: "◎", title: "Check how this week is going", why: "Your win rate and K/D by week, and by character.", action: "Open progress", attr: `data-go="progress"` };
-  return `<div class="page">${r2Hero(rows, t)}${setupCard(setup, "rivals")}${cfg.practice ? "" : nextStepCard(next)}${practiceCard("rivals")}<div id="r2Recap" data-fillkey="${r2.games.length}"></div>
+  return `<div class="page">${r2Hero(rows, t)}${setupCard(setup, "rivals")}${cfg.practice || (next.icon === "◎" && r2Drills().length) ? "" : nextStepCard(next)}${practiceCard("rivals")}<div id="r2Recap" data-fillkey="${r2.games.length}"></div>
     <section class="card"><div class="card-head"><h2>All time</h2><span class="sub">from the game's own stats, which count leaving a game as a loss; game-by-game records here leave those out</span></div>
       <div class="mustats">
         ${tile("Record", `${t.w || 0}–${t.l || 0}`, `${fmt(pct(t.w, t.m), "%")} wins`, pct(t.w, t.m) >= 50 ? "var(--teal)" : "var(--red)")}
@@ -134,9 +134,11 @@ async function loadR2Hero(force) {
   if (!force && box.dataset.filled === box.dataset.fillkey) return; box.dataset.filled = box.dataset.fillkey; const r = await api.customArt(k); if (!box.isConnected) return;
   const pick = async () => { const c = await api.pickArt(k); if (c) { cfg = c; loadR2Hero(true); } };
   if (!r?.found) {
-    box.innerHTML = `<div class="hero-ph">${esc(initials(k.slice(3)))}</div><div class="hero-none"><b>Add your main</b><span>Rivals 2 keeps its art inside the game files, so pick any image of ${esc(k.slice(3))}.</span><button class="btn" data-artpick>Choose image…</button></div>`;
+    box.closest(".hero")?.classList.add("no-art");
+    box.innerHTML = `<div class="hero-ph">${esc(initials(k.slice(3)))}</div><button class="hero-add" data-artpick title="Rivals 2 keeps its art inside the game files, so pick any image of ${esc(k.slice(3))}."><span aria-hidden="true">＋</span>Add a picture of ${esc(k.slice(3))}</button>`;
     $("[data-artpick]", box).onclick = pick; return;
   }
+  box.closest(".hero")?.classList.remove("no-art");
   box.innerHTML = `<img src="${r.data}" alt="${esc(k.slice(3))}"><div class="hero-cost"><button class="btn icon" data-artpick aria-label="Change image" title="Change image">🖼</button><button class="btn icon" data-artclear aria-label="Remove image" title="Remove image">↺</button></div>`;
   $("[data-artpick]", box).onclick = pick; $("[data-artclear]", box).onclick = async () => { cfg = await api.clearArt(k); loadR2Hero(true); };
 }

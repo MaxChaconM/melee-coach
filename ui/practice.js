@@ -18,26 +18,29 @@ function mDrill(key) {
   const T = (k) => () => target(metric(k));
   const agg = (fn) => (list) => fn(aggSummaries(list));
   return {
-    lc: { key, name: "L-cancels", unit: "%", good: "up", goal: T("lc"), min: 10, aids: { lcDing: "training", lcTiming: "training" }, aidText: "L-cancel ding + timing cue",
+    lc: { key, name: metric("lc").name, unit: "%", good: "up", goal: T("lc"), min: 10, aids: { lcDing: "training", lcTiming: "training" }, aidText: "L-cancel ding + timing cue",
       how: "VS a CPU on Battlefield: mix every aerial onto the platforms. Press L on the cue.",
       measure: agg((t) => (t.lcTotal ? { v: pct(t.lcOk, t.lcTotal), n: t.lcTotal, detail: `${t.lcOk} of ${t.lcTotal}` } : null)) },
-    tech: { key, name: "Missed techs", unit: "%", good: "down", goal: T("tech"), min: 6, aids: { techDing: "training", techTiming: "training" }, aidText: "tech ding + timing cue",
+    tech: { key, name: metric("tech").name, unit: "%", good: "down", goal: T("tech"), min: 6, aids: { techDing: "training", techTiming: "training" }, aidText: "tech ding + timing cue",
       how: "VS a level 9 CPU that throws a lot (Marth, Sheik): tech every landing and mix in place, left and right. Press on the cue.",
       measure: agg((t) => (t.techs ? { v: pct(t.missedTechs, t.techs), n: t.techs, detail: `${t.missedTechs} missed of ${t.techs}` } : null)) },
-    gent: { key, name: "Gentlemen", unit: "%", good: "up", goal: T("gent"), min: 4, falcon: true, aids: { gentDing: "training", gentRhythm: "training" }, aidText: "Gentleman ding + rhythm ticks",
+    gent: { key, name: metric("gent").name, unit: "%", good: "up", goal: T("gent"), min: 4, falcon: true, aids: { gentDing: "training", gentRhythm: "training" }, aidText: "Gentleman ding + rhythm ticks",
       how: "VS a standing CPU: jab, jab, jab on the ticks. Slow third press, no mashing.",
       measure: agg((t) => (t.jab3 ? { v: pct(t.gentlemen, t.jab3), n: t.jab3, detail: `${t.gentlemen} of ${t.jab3}` } : null)) },
-    knee: { key, name: "Knee sweetspots", unit: "%", good: "up", goal: T("knee"), min: 5, falcon: true, aids: {}, aidText: "",
+    knee: { key, name: metric("knee").name, unit: "%", good: "up", goal: T("knee"), min: 5, falcon: true, aids: {}, aidText: "",
       how: "VS a CPU: knee from a short hop and full hop and only count the lightning ones.",
       measure: agg((t) => (t.knees ? { v: pct(t.sweetKnees, t.knees), n: t.knees, detail: `${t.sweetKnees} of ${t.knees}` } : null)) },
     recov: { key, name: "Recoveries made", unit: "%", good: "up", goal: () => 80, min: 6, aids: {}, aidText: "",
       how: "VS a level 9 Fox or Falco CPU: get hit offstage on purpose and mix ledge, high and low. Don't up-B from the same place twice.",
       measure: agg((t) => (t.recovN ? { v: pct(t.recovBack, t.recovN), n: t.recovN, detail: `${t.recovBack} of ${t.recovN} back` } : null)) },
-    ledge: { key, name: "Same ledge option", unit: "%", good: "down", goal: T("ledge"), min: 5, aids: {}, aidText: "",
+    ledge: { key, name: metric("ledge").name, unit: "%", good: "down", goal: T("ledge"), min: 5, aids: {}, aidText: "",
       how: "VS a CPU: from ledge, go through ledgedash, getup, jump and roll in a different order each time.",
       measure: agg((t) => { const n = Object.values(t.ledge || {}).reduce((a, b) => a + b, 0); return n ? { v: maxShare(t.ledge) ?? 0, n, detail: `${n} ledge options, mostly ${topKey(t.ledge)}` } : null; }) },
-  }[key];
+  }[key] || metricDrill(key);
 }
+function metricDrill(key) { const M = metric(key); if (!M) return null;
+  return { key, name: M.name, unit: M.unit, good: M.good, goal: () => target(M), min: 1, aids: {}, aidText: "", how: M.drill || "",
+    measure: (list) => { const t = aggSummaries(list); return M.min(t) ? { v: M.get(t), n: list.length, detail: `${list.length} game${list.length === 1 ? "" : "s"}` } : null; } }; }
 const gapOf = (d, v) => { const g = d.goal(); if (v == null || g == null) return null; return d.good === "up" ? (g - v) / Math.max(1, g) : (v - g) / Math.max(1, g); };
 
 // your recent real matches: the last 2 weeks, or the last 40 if you haven't played much lately
@@ -48,14 +51,19 @@ function pracPool() {
 function meleeDrills() {
   const pool = pracPool(); if (pool.length < 3) return [];
   const falcon = myMain() === "Falcon"; const out = [];
-  const keys = ["tech", "gent", "knee", "recov", "ledge"];
+  const keys = ["tech", "gent", "knee", "recov", "ledge", "getup", "opk", "dpo", "neutral"];
   // L-cancels: drill the worst aerial if one stands out, otherwise L-cancels in general
   const aers = Object.keys(AER_NAME).map((a) => ({ a, m: mDrill(`lc:${a}`).measure(pool) })).filter((x) => x.m && x.m.n >= 8).sort((x, y) => x.m.v - y.m.v);
   const all = mDrill("lc").measure(pool);
   keys.unshift(aers.length && all && aers[0].m.v <= all.v - 6 ? `lc:${aers[0].a}` : "lc");
   for (const k of keys) { const d = mDrill(k); if (d.falcon && !falcon) continue; const m = d.measure(pool); if (!m || m.n < d.min) continue;
     const gap = gapOf(d, m.v); if (gap == null || gap < 0.08) continue; out.push({ d, m, gap }); }
-  return out.sort((a, b) => b.gap - a.gap).slice(0, 3);
+  out.sort((a, b) => b.gap - a.gap);
+  // this week's focus always comes first (L-cancel focus → the L-cancel drill, per aerial when one stands out)
+  const f = cfg.focus; if (f) { const fk = f.key === "lc" ? keys[0] : f.key; let i = out.findIndex((x) => x.d.key === fk);
+    if (i < 0) { const d = mDrill(fk), m = d && d.measure(pool); if (m) { out.unshift({ d, m, gap: gapOf(d, m.v) ?? 0 }); i = 0; } }
+    if (i >= 0) { const [x] = out.splice(i, 1); x.focus = true; out.unshift(x); } }
+  return out.slice(0, 3);
 }
 // games that count toward the drill running now: offline games since you pressed Start (vs a CPU or a friend in Practice mode)
 const drillGames = (p) => allGames.filter((g) => Date.parse(g.startedAt) >= Date.parse(p.startedAt) && !g.online && g.complete !== false);
@@ -128,8 +136,8 @@ function practiceCard(game) {
   return `<section class="card praccard"><div class="card-head"><div><div class="eyebrow">Practice today</div><h2 style="margin:2px 0 0">${drills.length ? "Drills from your recent games" : "Nice work"}</h2></div>
       <span class="sub end">${drills.length ? `from your last ${pracPoolSize(rivals)} matches` : ""}</span></div>
     ${res}
-    ${drills.length ? `<div class="pdrills">${drills.map(({ d, m, gap }) => `<div class="pdrill">
-      <div class="pd-main"><b>${esc(d.name)}</b><span class="pd-num"><b class="${gap > 0.3 ? "bad" : "mid"}">${pFmt(d, m.v)}</b> <span class="sub">in matches · goal ${d.good === "up" ? "" : "≤ "}${pFmt(d, d.goal())}</span></span>
+    ${drills.length ? `<div class="pdrills">${drills.map(({ d, m, gap, focus }) => `<div class="pdrill${focus ? " pfocus" : ""}">
+      <div class="pd-main"><b>${esc(d.name)}${focus ? ` <button class="ptag" data-go="progress" title="Picked weekly from your stats. Change it in Training plan">This week&#39;s focus</button>` : ""}</b><span class="pd-num"><b class="${gap > 0.3 ? "bad" : gap > 0.08 ? "mid" : "good"}">${pFmt(d, m.v)}</b> <span class="sub">in matches · goal ${d.good === "up" ? "" : "≤ "}${pFmt(d, d.goal())}</span></span>
         <span class="sub pd-how">${esc(d.how)}${m.lean ? ` Your misses lean <b>${m.lean}</b>.` : ""}</span></div>
       <button class="btn primary" data-drill="${esc(d.key)}">Start</button></div>`).join("")}</div>
       <div class="sub pd-foot">${rivals ? "Every game you play while a drill runs counts toward it." : "Start turns on Practice mode and that drill's aids for your offline games (vs a CPU or a friend). Your settings go back when you finish."}</div>` : ""}
