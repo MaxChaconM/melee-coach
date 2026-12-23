@@ -37,7 +37,11 @@ function summary(g) {
   // a light per-stock digest so the Games page can draw the stock gauges without loading the whole game
   const stockLite = (stocks || []).map((s) => ({ n: s.n, lcOk: (s.landings || []).filter((x) => x.ok).length, lcN: (s.landings || []).length,
     lostBy: s.lostBy, killMove: s.killMove, dmgDealt: s.dmgDealt, dmgTaken: s.dmgTaken }));
-  return { ...rest, highlights: hl, killedBy, killsWith, stockLite };
+  // L-cancels per aerial: { dair: [ok, total, early, late, no press] } (for Practice today's per-move drills)
+  const lcBy = {};
+  for (const s of stocks || []) for (const x of s.landings || []) { const a = (lcBy[x.aerial || "aerial"] ||= [0, 0, 0, 0, 0]);
+    a[1]++; if (x.ok) a[0]++; else if (x.timing === "early") a[2]++; else if (x.timing === "late") a[3]++; else a[4]++; }
+  return { ...rest, highlights: hl, killedBy, killsWith, stockLite, lcBy };
 }
 
 module.exports = { Store };

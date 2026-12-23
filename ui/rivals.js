@@ -21,7 +21,7 @@ function r2charName(key) {
   const MODS = { Cap: "Captain Falcon", Gan: "Ganondorf", Wol: "Wolf", ZSS: "Zero Suit Samus", Fox: "Fox", Marth: "Marth", Sheik: "Sheik" };
   return { key, code, mod, name: (mod ? MODS[code] : BASE[code]) || MODS[code] || BASE[code] || code };
 }
-async function r2Refresh() { r2 = await api.r2Data(); if (cfg.game === "rivals") render(); }
+async function r2Refresh() { r2 = await api.r2Data(); checkStaleDrill(); if (cfg.game === "rivals") render(); }
 
 // per character rows from the stats save (your main tag)
 function r2CharRows() {
@@ -63,7 +63,7 @@ function renderR2Home() {
     : lastG?.clip ? { icon: "▶", title: `Watch your last game vs ${lastG.opp?.name || "–"}`, why: lastG.stats ? `${lastG.stats.kos} KO · ${lastG.stats.deaths} deaths · ${Math.round(lastG.stats.dmgDealt)}% dealt` : "", action: "Open review", attr: `data-go="review"` }
     : tracked < 3 ? { icon: "▶", title: "Play a few games with Melee Coach open", why: "That's how it tracks game-by-game results, highlights and your progress.", action: "See your games", attr: `data-go="games"` }
     : { icon: "◎", title: "Check how this week is going", why: "Your win rate and K/D by week, and by character.", action: "Open progress", attr: `data-go="progress"` };
-  return `<div class="page">${r2Hero(rows, t)}${setupCard(setup, "rivals")}${nextStepCard(next)}<div id="r2Recap" data-fillkey="${r2.games.length}"></div>
+  return `<div class="page">${r2Hero(rows, t)}${setupCard(setup, "rivals")}${cfg.practice ? "" : nextStepCard(next)}${practiceCard("rivals")}<div id="r2Recap" data-fillkey="${r2.games.length}"></div>
     <section class="card"><div class="card-head"><h2>All time</h2><span class="sub">from the game's own stats, which count leaving a game as a loss; game-by-game records here leave those out</span></div>
       <div class="mustats">
         ${tile("Record", `${t.w || 0}–${t.l || 0}`, `${fmt(pct(t.w, t.m), "%")} wins`, pct(t.w, t.m) >= 50 ? "var(--teal)" : "var(--red)")}
@@ -221,6 +221,7 @@ function renderR2Progress() {
   const maxG = Math.max(1, ...list.map(([, w]) => w.w + w.l));
   const byChar = {}; for (const g of r2.games) if (g.result && g.me) { const c = (byChar[g.me.name] ||= { c: g.me, w: 0, l: 0 }); g.result === "win" ? c.w++ : c.l++; }
   return `<div class="page"><div><h1 style="margin:0;font-size:22px">Progress</h1><div class="sub">Rivals 2, week by week (games with a known result)</div></div>
+    ${practiceLogCard(true)}
     ${list.length ? `<section class="card"><div class="card-head"><h2>Win rate by week</h2><span class="sub">games with a result</span></div>
       ${trendChart(list.map(([d, w]) => ({ label: new Date(d).toLocaleDateString([], { month: "short", day: "numeric" }), sub: `${w.w}–${w.l}`, v: w.w + w.l ? pct(w.w, w.w + w.l) : null, tone: w.w + w.l ? (pct(w.w, w.w + w.l) >= 50 ? "good" : "bad") : "" })),
         { unit: "%", target: 50, name: "Win rate by week", per: "per week" })}</section>

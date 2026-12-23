@@ -1,9 +1,10 @@
 {
-  "version": "0.32.1",
+  "version": "0.33.0",
   "notes": [
-    "Melee sounds by default: when your ISO can be read, a clean L-cancel or tech plays Melee sound 207 and every miss plays 121. Any sound you pick for an aid still comes first, and you can switch this off in Settings → Aids → Melee sounds",
-    "Melee sounds now load from your ISO by themselves when the app starts"
+    "Practice today on Home: 2–3 drills picked from your recent matches (like your worst aerial's L-cancels, missed techs, Gentlemen or ledge habits), each with how to practice it",
+    "Start a drill and Melee Coach turns on Practice mode and that drill's aids for your offline games, tracks it live (also in the compact view), and when you finish shows before → after and puts your settings back",
+    "Finished drills are listed in Progress → Practice log. Rivals 2 gets drills too, from parries, grabs, self-destructs and damage per KO"
   ],
-  "file": "updates/app-0.32.1.mcupd",
+  "file": "updates/app-0.33.0.mcupd",
   "installer": false
 }

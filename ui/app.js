@@ -124,7 +124,7 @@ const ui = { gameId: null, stock: "all", tab: "improve", metric: null, open: {},
 const cache = new Map();
 async function loadGame(id) { if (!cache.has(id)) cache.set(id, await api.game(id)); return cache.get(id); }
 
-async function refresh() { allGames = await api.games(); matchGames = allGames.filter((g) => !g.vsCpu); trainGames = allGames.filter((g) => g.vsCpu); applyScope(); render(); updateStatusBar();
+async function refresh() { allGames = await api.games(); matchGames = allGames.filter((g) => !g.vsCpu); trainGames = allGames.filter((g) => g.vsCpu); applyScope(); checkStaleDrill(); render(); updateStatusBar();
   if (games[0] && !cache.has(games[0].id)) setTimeout(() => loadGame(games[0].id).catch(() => {}), 400); } // so the Games tab opens instantly
 // Matches / Training switch on the Games and Review pages
 const scopeSeg = () => `<div class="seg scopeseg" role="tablist" aria-label="Which games">
@@ -371,7 +371,8 @@ function renderHome() {
   return `<div class="page">${liveStrip()}
     ${homeHero()}
     ${setupCard(meleeSetup(), "melee")}
-    ${nextStepCard(meleeNextStep(moments, last))}
+    ${cfg.practice ? "" : nextStepCard(meleeNextStep(moments, last))}
+    ${practiceCard("melee")}
     ${recapCard()}
 
     <div class="grid2">
@@ -1510,6 +1511,7 @@ function renderProgress() {
       <span class="sub">${games.length} games · ${ss.length} sessions</span>
       <div class="seg" style="margin-left:auto;flex-wrap:wrap">${METRICS.map((x) => `<button class="${x.key === m.key ? "on" : ""}" data-prog="${x.key}">${x.name}</button>`).join("")}</div></div>
     ${focusCard(false)}
+    ${practiceLogCard(false)}
     <section class="card"><div class="card-head"><h2 id="progTitle">${m.name}</h2><span class="sub">last ${chart.length} sessions</span></div><div id="progChart" data-n="24">${progressBars(chart, m)}</div></section>
     ${controllerCard()}
     <section class="card"><h2>Sessions</h2><div class="tablewrap"><table style="margin-top:10px"><tr><th>Session</th><th>Games</th><th>Record</th>
@@ -1747,6 +1749,7 @@ function bind(el) {
   requestAnimationFrame(() => { slideSegs(el); if (ui._countUp) { ui._countUp = false; countUp(el); } });
   addSplitters(el);
   $$("[data-go]", el).forEach((b) => b.onclick = () => go(b.dataset.go));
+  bindPractice(el);
   $$("[data-game]", el).forEach((b) => b.onclick = () => { if (view === "games" && cfg.game !== "rivals") return openGame(b.dataset.game); go("games", { gameId: b.dataset.game, stock: "all", metric: null, gameOpen: true, scope: allGames.find((x) => x.id === b.dataset.game)?.vsCpu ? "training" : "matches", opp: null }); });
   $$("[data-moment]", el).forEach((b) => b.onclick = () => { const [gid] = b.dataset.moment.split("|");
     const cpu = !!allGames.find((x) => x.id === gid)?.vsCpu; if (cpu !== (ui.scope === "training")) { ui.scope = cpu ? "training" : "matches"; ui.opp = null; } applyScope();
@@ -2177,6 +2180,7 @@ function pushMini(extra = {}) {
   else if (games.length) { const ss = sessions(games), last = ss[ss.length - 1]; const r = record(last.games.filter((g) => g.complete !== false)); const v = metricVals(aggSummaries(last.games));
     d.session = { n: last.games.length, w: r.w, l: r.l, lc: v.lc == null ? null : Math.round(v.lc), tech: v.tech == null ? null : Math.round(v.tech) };
     if (cfg.focus) d.focus = metric(cfg.focus.key).name; }
+  d.drill = drillMini();
   api.miniPush(d);
 }
 $("#miniBtn").onclick = () => api.miniToggle();

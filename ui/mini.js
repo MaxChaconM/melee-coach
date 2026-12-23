@@ -13,7 +13,7 @@ function draw() {
     $("#mtitle").textContent = "Rivals 2"; $("#msub").textContent = s.n ? `today · ${s.n} game${s.n === 1 ? "" : "s"}` : "no games today yet";
     $("#mtiles").innerHTML = `<div class="mt"><label>Record</label><b class="${s.w >= s.l ? "good" : "bad"}">${s.n ? `${s.w}–${s.l}` : "–"}</b></div>
       <div class="mt"><label>KO / deaths</label><b>${s.st ? `${s.kos}/${s.deaths}` : "–"}</b></div><div class="mt"><label>Damage</label><b>${s.st ? Math.round(s.dealt) + "%" : "–"}</b></div>`;
-    $("#mfoot").innerHTML = s.last ? `<span class="k">Last:</span> ${esc(s.last)}` : ""; return;
+    $("#mfoot").innerHTML = ctx.drill ? `<span class="k">Drill:</span> ${esc(ctx.drill)}` : s.last ? `<span class="k">Last:</span> ${esc(s.last)}` : ""; return;
   }
   if (inGame && live) {
     const s = live, lc = pct(s.lcStock.ok, s.lcStock.total), lg = pct(s.lcGame.ok, s.lcGame.total), mt = pct(s.missedTechs, s.techs);
@@ -37,7 +37,7 @@ function draw() {
       : g.ok ? `${head} <span class="k">${gent.ok}/${gent.n} this game</span>`
       : `${head}${g.presses ? ` <span class="k">· ${g.presses} A presses counted</span>` : ""} <span class="k">· ${gent.ok}/${gent.n}</span>`; return; }
   $("#mfoot").innerHTML = inGame && sc ? (sc.first ? `<span class="k">First game</span> vs ${esc(sc.name)}${sc.note ? ` · ✎ ${esc(sc.note)}` : ""}` : `<span class="k">${esc(sc.name)} ${sc.w}–${sc.l}:</span> ${sc.note ? `✎ ${esc(sc.note)}` : esc(sc.read || "no reads yet")}`)
-    : ctx.focus ? `<span class="k">Focus:</span> ${esc(ctx.focus)}` : "";
+    : ctx.drill ? `<span class="k">Drill:</span> ${esc(ctx.drill)}` : ctx.focus ? `<span class="k">Focus:</span> ${esc(ctx.focus)}` : "";
 }
 api.on("mini", (d) => { ctx = { ...ctx, ...d }; draw(); });
 api.on("live", (s) => { live = s; inGame = true; draw(); });

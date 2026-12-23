@@ -1193,3 +1193,34 @@ li.ok .iwic { animation: iwPop .35s cubic-bezier(.3,1.5,.5,1) both; } @keyframes
 .mstile:hover { background: rgba(255,255,255,.07); } .mstile.sel { border-color: var(--acc, var(--teal)); background: color-mix(in srgb, var(--acc, var(--teal)) 15%, transparent); }
 .msuse { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); min-height: 34px; }
 .msdef { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; } .mstile.def { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--acc, var(--teal)) 70%, transparent); }
+
+/* ---- Practice today (Home) ---- */
+.praccard .pdrills { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.pdrill { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.02); }
+.pdrill .pd-main { display: grid; grid-template-columns: minmax(140px, auto) 1fr; column-gap: 14px; row-gap: 3px; flex: 1; min-width: 0; align-items: baseline; }
+.pdrill .pd-main > b { font-size: 15px; }
+.pdrill .pd-num b { font-size: 15px; }
+.pdrill .pd-how { grid-column: 1 / -1; line-height: 1.45; }
+.praccard .pd-foot { margin-top: 10px; }
+.pres { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding: 10px 14px; border-radius: 11px; border: 1px solid var(--line); }
+.pres.up { border-color: rgba(33,208,191,.45); background: rgba(33,208,191,.07); }
+.pres .pres-k { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pres .pres-v b { font-size: 16px; }
+.pres.up .pres-v b { color: var(--teal); }
+.praccard.active { border-color: rgba(33,208,191,.5); box-shadow: inset 3px 0 0 var(--teal); }
+.praccard .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--teal); margin-right: 7px; vertical-align: 1px; animation: pdot 1.6s ease-in-out infinite; }
+@keyframes pdot { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .praccard .pdot { animation: none; } }
+.pnow { display: grid; grid-template-columns: auto auto auto 1fr; gap: 6px 18px; align-items: center; margin-top: 14px; }
+.pnow .pn-col { display: flex; flex-direction: column; gap: 2px; }
+.pnow .pn-col b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.pnow .pn-arrow { color: var(--muted); font-size: 20px; }
+.pnow .pn-how { line-height: 1.5; padding-left: 10px; border-left: 1px solid var(--line); }
+.pnow .pn-aids { color: var(--teal); }
+.plog { display: flex; flex-direction: column; margin-top: 10px; }
+.plrow { display: grid; grid-template-columns: 170px 1fr 150px 150px; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.plrow:first-child { border-top: 0; }
+body.theme-melee .praccard.active { border-color: rgba(255,177,42,.55); box-shadow: inset 3px 0 0 var(--acc); }
+body.theme-melee .praccard .pdot { background: var(--acc); }
+body.theme-melee .pnow .pn-aids { color: var(--acc); }
+@media (max-width: 900px) { .pnow { grid-template-columns: auto auto auto; } .pnow .pn-how { grid-column: 1 / -1; border-left: 0; padding-left: 0; } .plrow { grid-template-columns: 1fr 1fr; } }
