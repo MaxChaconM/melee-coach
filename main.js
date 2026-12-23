@@ -492,6 +492,15 @@ ipcMain.handle("pickSound", async (_e, key) => {
   cfg = { ...cfg, aidSounds: { ...(cfg.aidSounds || {}), [key]: r.filePaths[0] } }; saveConfig(); return cfg;
 });
 // ---------------------------------------------------------------- Melee's own sounds (from the player's ISO)
+// ---- game memory (test): read Melee's state straight from Dolphin, read-only
+const { MemReader } = require("./engine/memreader");
+const mem = new MemReader(USER, (m) => console.log(m));
+let memPushT = 0;
+const memSnapshot = () => ({ ...mem.state, running: mem.running, coverage: mem.coverage(), frame: mem.last });
+mem.on("status", () => send("mem", memSnapshot()));
+mem.on("frame", () => { const now = Date.now(); if (now - memPushT > 100) { memPushT = now; send("mem", memSnapshot()); } });
+ipcMain.handle("memTest", async (_e, on) => { if (on) await mem.start(); else mem.stop(); return memSnapshot(); });
+ipcMain.handle("memState", () => memSnapshot());
 const meleeSnd = require("./engine/meleesounds");
 const MS_DIR = () => path.join(USER, "melee-sounds");
 const msList = () => { const x = meleeSnd.load(MS_DIR()); return x ? x.list.filter((s) => fs.existsSync(s.file)) : null; };
@@ -607,5 +616,5 @@ app.whenReady().then(() => {
   setTimeout(cleanOldInstallers, 20000); // give the setup .exe time to exit after launching us
 });
 app.on("second-instance", showWindow);
-app.on("before-quit", () => { quitting = true; });
+app.on("before-quit", () => { quitting = true; try { mem.stop(); } catch {} });
 app.on("window-all-closed", () => { if (!cfg.closeToTray) app.quit(); });

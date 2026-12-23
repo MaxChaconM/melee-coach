@@ -54,8 +54,10 @@ contextBridge.exposeInMainWorld("coach", {
   restartApp: () => ipcRenderer.invoke("restartApp"),
   pendingUpdate: () => ipcRenderer.invoke("pendingUpdate"),
   justUpdated: () => ipcRenderer.invoke("justUpdated"),
+  memTest: (on) => ipcRenderer.invoke("memTest", on),
+  memState: () => ipcRenderer.invoke("memState"),
   on: (channel, fn) => {
-    const ok = ["status", "live", "gameStart", "gameEnd", "games", "import", "cue", "say", "config", "clip", "update", "r2", "recap", "goto", "obs", "mini", "miniState", "aidEvent", "transfer"];
+    const ok = ["status", "live", "gameStart", "gameEnd", "games", "import", "cue", "say", "config", "clip", "update", "r2", "recap", "goto", "obs", "mini", "miniState", "aidEvent", "transfer", "mem"];
     if (ok.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },
 });

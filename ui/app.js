@@ -1485,7 +1485,7 @@ function renderProgress() {
 // ------------------------------------------------------------------ SETTINGS
 // Settings: tabs on the left + search; each card is tagged with the tab it belongs to
 const SET_TABS = [["general", "General"], ["aids", "Aids"], ["replays", "Replays & clips"], ["goals", "Goals"], ["rivals", "Rivals 2"], ["help", "Help"]];
-const SET_OF = { "Help &amp; feedback": "help", You: "general", App: "general", Updates: "general", Aids: "aids", "Melee sounds": "aids", Replays: "replays", "Move games to another PC": "replays", Clips: "replays", Targets: "goals",
+const SET_OF = { "Help &amp; feedback": "help", You: "general", App: "general", Updates: "general", Aids: "aids", "Melee sounds": "aids", "Game memory (test)": "aids", Replays: "replays", "Move games to another PC": "replays", Clips: "replays", Targets: "goals",
   "Rivals of Aether II": "rivals", "Rivals character icons": "rivals", "OBS (Rivals 2 clips)": "rivals" };
 function settingsShell(html) {
   const body = html.replace(/^<div class="page"><h1[^>]*>Settings<\/h1>/, "").replace(/<\/div>$/, "");
@@ -1591,6 +1591,7 @@ function renderSettingsInner() {
         <span class="k">Voice</span><div>${sw("voice", "Say “Coach connected” when the game is found", cfg.voice)}</div>
       </div></section>
     ${meleeSoundsCard()}
+    ${memCard()}
     <section class="card"><h2>App</h2><div class="set" style="margin-top:14px">
       <label class="k" for="artsrc">Character art</label><div><select id="artsrc" data-set="artSource">
           <option value="auto" ${(cfg.artSource || "auto") === "auto" ? "selected" : ""}>Texture pack if installed, otherwise default Melee art</option>
@@ -1710,7 +1711,7 @@ function bind(el) {
   requestAnimationFrame(() => { slideSegs(el); if (ui._countUp) { ui._countUp = false; countUp(el); } });
   addSplitters(el);
   $$("[data-go]", el).forEach((b) => b.onclick = () => go(b.dataset.go));
-  bindPractice(el);
+  bindPractice(el); bindMem(el);
   $$("[data-game]", el).forEach((b) => b.onclick = () => { if (view === "games" && cfg.game !== "rivals") return openGame(b.dataset.game); go("games", { gameId: b.dataset.game, stock: "all", metric: null, gameOpen: true, scope: allGames.find((x) => x.id === b.dataset.game)?.vsCpu ? "training" : "matches", opp: null }); });
   $$("[data-moment]", el).forEach((b) => b.onclick = () => { const [gid] = b.dataset.moment.split("|");
     const cpu = !!allGames.find((x) => x.id === gid)?.vsCpu; if (cpu !== (ui.scope === "training")) { ui.scope = cpu ? "training" : "matches"; ui.opp = null; } applyScope();

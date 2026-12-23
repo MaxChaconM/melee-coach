@@ -1,10 +1,9 @@
 {
-  "version": "0.33.2",
+  "version": "0.34.0",
   "notes": [
-    "Practice has its own page in the left menu: your drills, the one running now, your Practice log and your games vs a CPU",
-    "New quick menu in the top bar (the target icon next to Compact view): start or finish a drill from any page. The icon gets a dot while a drill is running",
-    "Home now shows Practice today as one line, with a button to open the Practice page (or Finish while a drill runs). Same on the Rivals 2 tab"
+    "New test: Settings → Aids → Game memory (test). Melee Coach reads Melee's state straight from Dolphin (read-only, it never changes the game), so aids could work in Training mode and UnclePunch too. Start the test and play: the numbers it shows should match the game",
+    "The first start takes a few seconds while the reader is set up on your PC"
   ],
-  "file": "updates/app-0.33.2.mcupd",
+  "file": "updates/app-0.34.0.mcupd",
   "installer": false
 }

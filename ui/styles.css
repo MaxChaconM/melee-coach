@@ -1270,3 +1270,9 @@ body.theme-melee .pracpop { background: linear-gradient(180deg, #23307a, #0f1650
 .pracpop .pp-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pracpop .pp-row .btn { padding: 5px 12px; }
 .pracpop .pp-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+
+/* ---- Game memory (test) ---- */
+.memstat { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.memtable { margin-top: 12px; overflow-x: auto; font-variant-numeric: tabular-nums; }
+.memrow { display: grid; grid-template-columns: 90px 110px 90px minmax(150px, 1.4fr) 60px 70px 90px 100px 90px minmax(90px, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; align-items: baseline; min-width: 980px; }
+.memrow.head { border-top: 0; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); }
