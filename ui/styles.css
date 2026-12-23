@@ -1241,3 +1241,32 @@ body.theme-melee .ptag { border-color: rgba(255,177,42,.5); background: rgba(255
 body.theme-melee .pdrill.pfocus { border-color: rgba(255,177,42,.4); }
 .pdrill .pd-main { grid-template-columns: minmax(140px, max-content) 1fr; }
 .plrow { grid-template-columns: 150px minmax(150px, 220px) 130px 1fr; }
+
+/* ---- Practice: Home strip, title bar quick menu ---- */
+.pstrip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+.pstrip .ps-k { font-size: 11px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--muted); }
+.pstrip .ps-list { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; min-width: 0; }
+.pstrip .ps-act { margin-left: auto; display: flex; gap: 8px; }
+.pstrip.active { border-color: rgba(33,208,191,.5); box-shadow: inset 3px 0 0 var(--teal); }
+.pstrip .pdot, .pracpop .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--teal); margin-right: 2px; animation: pdot 1.6s ease-in-out infinite; }
+.pracpop .pdot { margin-right: 7px; vertical-align: 1px; }
+body.theme-melee .pstrip { background: linear-gradient(180deg, rgba(48,70,175,.5), rgba(14,22,72,.8)); border-color: rgba(150,180,255,.28); }
+body.theme-melee .pstrip.active { border-color: rgba(255,177,42,.55); box-shadow: inset 3px 0 0 var(--acc); }
+body.theme-melee .pstrip .pdot, body.theme-melee .pracpop .pdot, body.theme-melee .pracbtn .pdot-t { background: var(--acc); }
+.pracbtn { position: relative; margin-left: 2px; }
+.pracbtn .pdot-t { position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); display: none; }
+.pracbtn.running { color: var(--acc, var(--teal)); }
+.pracbtn.running .pdot-t { display: block; animation: pdot 1.6s ease-in-out infinite; }
+.pracbtn[aria-expanded="true"] { background: rgba(255,255,255,.1); color: var(--text); }
+.pracpop { position: fixed; z-index: 60; width: 340px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel, #161821);
+  box-shadow: 0 18px 40px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 8px; animation: ppIn .14s ease-out; }
+@keyframes ppIn { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .pracpop, .pracbtn.running .pdot-t, .pstrip .pdot, .pracpop .pdot { animation: none; } }
+body.theme-melee .pracpop { background: linear-gradient(180deg, #23307a, #0f1650); border-color: rgba(150,180,255,.3); }
+.pracpop .pp-t { font-size: 16px; }
+.pracpop .pp-now { font-size: 15px; } .pracpop .pp-now b { font-size: 18px; }
+.pracpop .pp-list { display: flex; flex-direction: column; gap: 6px; }
+.pracpop .pp-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); }
+.pracpop .pp-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pracpop .pp-row .btn { padding: 5px 12px; }
+.pracpop .pp-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }

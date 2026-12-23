@@ -104,7 +104,7 @@ async function startDrill(key) {
   const aids = Object.fromEntries(Object.entries(d.aids || {}).filter(([k]) => !["always", true].includes(cfg.aids?.[k])));
   cfg = await api.setConfig({ practice: { key, name: d.name, startedAt: new Date().toISOString(), before: before && { v: before.v, n: before.n }, prev },
     ...(rivals ? {} : { practiceMode: true, aids }) });
-  ui._swap = true; render(); pushMini();
+  ui._swap = true; render(); pushMini(); refreshPracPop();
 }
 async function finishDrill(opts = {}) {
   const p = cfg.practice; if (!p) return; const d = drillOf(p.key);
@@ -114,7 +114,7 @@ async function finishDrill(opts = {}) {
     before: p.before?.v ?? null, after: m?.v ?? null, n: m?.n ?? 0, games: list.length };
   const log = [...(cfg.practiceLog || []), ...(list.length ? [entry] : [])].slice(-60);
   cfg = await api.setConfig({ practice: null, practiceLog: log, ...(rivals ? {} : { practiceMode: !!p.prev?.practiceMode, aids: p.prev?.aids || {} }) });
-  if (!opts.silent) { ui._swap = true; render(); } pushMini();
+  if (!opts.silent) { ui._swap = true; render(); } pushMini(); refreshPracPop();
 }
 // called on refresh: a drill nobody finished for 6 hours is closed with what it had
 function checkStaleDrill() {
@@ -125,13 +125,13 @@ function checkStaleDrill() {
 }
 
 // ---- the Home card
-function practiceCard(game) {
+function practiceCard(game, opts = {}) {
   const rivals = game === "rivals", p = cfg.practice && cfg.practice.key.startsWith("r2:") === rivals ? cfg.practice : null;
   if (p) return activeDrillCard(p, rivals);
   const drills = rivals ? r2Drills() : meleeDrills();
   const lastLog = (cfg.practiceLog || []).filter((e) => e.key.startsWith("r2:") === rivals).slice(-1)[0];
   const recent = lastLog && Date.now() - Date.parse(lastLog.end) < 36 * 3600e3 ? lastLog : null;
-  if (!drills.length && !recent) return "";
+  if (!drills.length && !recent) return opts.empty ? `<section class="card praccard"><div class="eyebrow">Practice today</div><h2 style="margin:2px 0 6px">No drills yet</h2><div class="sub">Play a few matches with Melee Coach open and drills are picked from your weakest numbers.</div></section>` : "";
   const res = recent ? drillResult(recent) : "";
   return `<section class="card praccard"><div class="card-head"><div><div class="eyebrow">Practice today</div><h2 style="margin:2px 0 0">${drills.length ? "Drills from your recent games" : "Nice work"}</h2></div>
       <span class="sub end">${drills.length ? `from your last ${pracPoolSize(rivals)} matches` : ""}</span></div>
@@ -182,3 +182,53 @@ function practiceLogCard(rivals) {
         <span>${e.before != null ? `${pFmt(e, e.before)} → ` : ""}<b class="${up === true ? "good" : up === false ? "bad" : ""}">${pFmt(e, e.after)}</b></span>
         <span class="sub">${ago(Date.parse(e.end) - Date.parse(e.start))} · ${e.games} game${e.games === 1 ? "" : "s"}</span></div>`; }).join("")}</div></section>`;
 }
+
+// ---- the Practice page (left menu)
+function renderPracticePage(game) {
+  const rivals = game === "rivals";
+  return `<div class="page"><div><h1 style="margin:0;font-size:22px">Practice</h1><div class="sub">Drills picked from your recent matches. Start one, play, then finish it to see before → after.</div></div>
+    ${practiceCard(game, { empty: true })}
+    ${practiceLogCard(rivals)}
+    ${rivals ? "" : trainingCard()}
+  </div>`;
+}
+// ---- Home: one line that points to the Practice page (or shows the drill running now)
+function practiceStrip(game) {
+  const rivals = game === "rivals", p = cfg.practice && cfg.practice.key.startsWith("r2:") === rivals ? cfg.practice : null;
+  if (p) { const d = drillOf(p.key); if (!d) return ""; const list = rivals ? r2DrillGames(p) : drillGames(p), m = list.length ? d.measure(list) : null, up = better(d, p.before?.v, m?.v);
+    return `<section class="pstrip active"><span class="pdot"></span><span class="ps-k">Practicing</span><b>${esc(d.name)}</b>
+      <span>${pFmt(d, p.before?.v)} → <b class="${up === true ? "good" : up === false ? "bad" : ""}">${pFmt(d, m?.v)}</b></span><span class="sub">${list.length} game${list.length === 1 ? "" : "s"} · ${ago(Date.now() - Date.parse(p.startedAt))}</span>
+      <span class="ps-act"><button class="btn" data-go="practice">Open</button><button class="btn" data-drillend>Finish drill</button></span></section>`; }
+  const drills = rivals ? r2Drills() : meleeDrills(); if (!drills.length) return "";
+  return `<section class="pstrip"><span class="ps-k">Practice today</span>
+    <span class="ps-list">${drills.map(({ d, m, focus }) => `<span><b>${esc(d.name)}</b> <span class="sub">${pFmt(d, m.v)}${focus ? " · focus" : ""}</span></span>`).join('<span class="sub">·</span>')}</span>
+    <span class="ps-act"><button class="btn primary" data-go="practice">Open practice →</button></span></section>`;
+}
+// ---- title bar quick menu
+function updatePracBtn() { const b = $("#pracBtn"); if (!b) return; const on = !!cfg.practice && cfg.practice.key.startsWith("r2:") === (cfg.game === "rivals");
+  b.classList.toggle("running", on); b.title = on ? `Practicing ${cfg.practice.name}: open to finish` : "Practice: start or finish a drill"; }
+function pracPopHtml() {
+  const rivals = cfg.game === "rivals", p = cfg.practice && cfg.practice.key.startsWith("r2:") === rivals ? cfg.practice : null;
+  if (p) { const d = drillOf(p.key), list = rivals ? r2DrillGames(p) : drillGames(p), m = d && list.length ? d.measure(list) : null, up = d && better(d, p.before?.v, m?.v);
+    return `<div class="eyebrow"><span class="pdot"></span>Practicing now · ${ago(Date.now() - Date.parse(p.startedAt))}</div><b class="pp-t">${esc(p.name)}</b>
+      <div class="pp-now">${d ? pFmt(d, p.before?.v) : "–"} → <b class="${up === true ? "good" : up === false ? "bad" : ""}">${d ? pFmt(d, m?.v) : "–"}</b> <span class="sub">${list.length} game${list.length === 1 ? "" : "s"}</span></div>
+      <div class="pp-foot"><button class="btn" data-ppgo>Open practice</button><button class="btn primary" data-drillend>Finish drill</button></div>`; }
+  const drills = rivals ? r2Drills() : meleeDrills();
+  return `<div class="eyebrow">Practice today</div>${drills.length ? `<div class="pp-list">${drills.map(({ d, m, focus }) => `<div class="pp-row"><span><b>${esc(d.name)}</b><span class="sub">${pFmt(d, m.v)} in matches${focus ? " · this week's focus" : ""}</span></span><button class="btn primary" data-drill="${esc(d.key)}">Start</button></div>`).join("")}</div>`
+    : `<div class="sub" style="margin:6px 0">No drills yet. Play a few matches first.</div>`}<div class="pp-foot"><button class="btn" data-ppgo>Open practice page</button></div>`;
+}
+function bindPracPop(pop) { bindPractice(pop); $$("[data-ppgo]", pop).forEach((b) => b.onclick = () => { closePracPop(); navigate("practice"); }); }
+function refreshPracPop() { const pop = $("#pracPop"); if (pop) { pop.innerHTML = pracPopHtml(); bindPracPop(pop); } updatePracBtn(); }
+function closePracPop() { $("#pracPop")?.remove(); $("#pracBtn")?.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", pracOutside, true); document.removeEventListener("keydown", pracKey); }
+const pracOutside = (e) => { if (!e.target.closest("#pracPop, #pracBtn")) closePracPop(); };
+const pracKey = (e) => { if (e.key === "Escape") { closePracPop(); $("#pracBtn")?.focus(); } };
+function togglePracPop() {
+  if ($("#pracPop")) return closePracPop();
+  const b = $("#pracBtn"), r = b.getBoundingClientRect(), pop = document.createElement("div");
+  pop.id = "pracPop"; pop.className = "pracpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Practice drills");
+  pop.style.left = `${Math.max(8, r.left - 12)}px`; pop.style.top = `${r.bottom + 8}px`;
+  pop.innerHTML = pracPopHtml(); document.body.appendChild(pop); bindPracPop(pop); b.setAttribute("aria-expanded", "true");
+  document.addEventListener("pointerdown", pracOutside, true); document.addEventListener("keydown", pracKey);
+  $("button", pop)?.focus();
+}
+document.getElementById("pracBtn")?.addEventListener("click", togglePracPop);

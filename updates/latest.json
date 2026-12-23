@@ -1,12 +1,10 @@
 {
-  "version": "0.33.1",
+  "version": "0.33.2",
   "notes": [
-    "Cleaner Home: Practice today now sits right under the header, and This week's focus is its first drill (no separate card)",
-    "Session recap replaces the Last session and Moments to review cards: your numbers vs last time, punished mistakes and best plays in one place. The Training card moved to Progress",
-    "Every stat has one name everywhere (like Same ledge option, Gentlemen, Openings per kill), and charts say when lower is better",
-    "Progress: pick the stat to chart from one grouped list in the chart's header instead of a row of 9 buttons. Tighter Practice log",
-    "No picture of your main yet? The hero shows a small Add a picture tile instead of a big empty portrait (Melee and Rivals 2)"
+    "Practice has its own page in the left menu: your drills, the one running now, your Practice log and your games vs a CPU",
+    "New quick menu in the top bar (the target icon next to Compact view): start or finish a drill from any page. The icon gets a dot while a drill is running",
+    "Home now shows Practice today as one line, with a button to open the Practice page (or Finish while a drill runs). Same on the Rivals 2 tab"
   ],
-  "file": "updates/app-0.33.1.mcupd",
+  "file": "updates/app-0.33.2.mcupd",
   "installer": false
 }

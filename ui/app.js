@@ -229,18 +229,19 @@ function render() {
   softPaint = !entering;
   applyGame();
   if (cfg.game === "rivals" && view !== "settings") {
-    paint(el, view === "games" ? renderR2Games() : view === "matchups" ? renderR2Matchups() : view === "review" ? renderR2Review()
+    paint(el, view === "practice" ? renderPracticePage("rivals") : view === "games" ? renderR2Games() : view === "matchups" ? renderR2Matchups() : view === "review" ? renderR2Review()
       : view === "highlights" ? renderR2Highlights() : view === "progress" ? renderR2Progress() : renderR2Home());
-    bindR2(el); bind(el); return;
+    bindR2(el); bind(el); updatePracBtn(); return;
   }
   if (view === "home") paint(el, renderHome());
+  else if (view === "practice") paint(el, renderPracticePage("melee"));
   else if (view === "games") { renderGames(el); return; }
   else if (view === "review") paint(el, renderReview());
   else if (view === "progress") paint(el, renderProgress());
   else if (view === "matchups") paint(el, renderMatchups());
   else if (view === "highlights") { paint(el, renderHighlights()); markHlClips(); }
   else if (view === "settings") paint(el, renderSettings());
-  bind(el);
+  bind(el); updatePracBtn();
 }
 
 // ------------------------------------------------------------------ HOME
@@ -352,7 +353,7 @@ function renderHome() {
   const muRows = Object.entries(mu).sort((a, b) => (b[1].w + b[1].l) - (a[1].w + a[1].l));
   const prog = ss.slice(-8).map((s) => ({ s, v: metricVals(aggSummaries(s.games))[ui.progMetric] }));
   const pm = metric(ui.progMetric);
-  const practice = practiceCard("melee"), recap = recapCard();
+  const practice = practiceStrip("melee"), recap = recapCard();
   // Next step only when the cards below don't already say what to do
   const next = practice || recap ? null : { icon: "▶", title: "Play a session with Melee Coach open", why: "You'll get live dings, drills picked from your games and a recap after.", action: "Open Aids", attr: `data-gotab="aids"` };
   return `<div class="page">${liveStrip()}
@@ -1472,8 +1473,6 @@ function renderProgress() {
       <span class="sub">${games.length} games · ${ss.length} sessions</span>
 </div>
     ${focusCard(false)}
-    ${practiceLogCard(false)}
-    ${trainingCard()}
     <section class="card"><div class="card-head"><h2 id="progTitle">${m.name}</h2><span class="sub">${m.good === "down" ? "lower is better · " : ""}last ${chart.length} sessions</span><label class="oppsel end"><span class="sub">Stat</span><select data-progsel aria-label="Stat to chart">${PROG_GROUPS.map(([g, ks]) => `<optgroup label="${g}">${ks.map((k) => `<option value="${k}" ${k === m.key ? "selected" : ""}>${metric(k).name}</option>`).join("")}</optgroup>`).join("")}</select></label></div><div id="progChart" data-n="24">${progressBars(chart, m)}</div></section>
     ${controllerCard()}
     <section class="card"><h2>Sessions</h2><div class="tablewrap"><table style="margin-top:10px"><tr><th>Session</th><th>Games</th><th>Record</th>
